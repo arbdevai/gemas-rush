@@ -1,6 +1,11 @@
 package com.arbdevai.gemasrush.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -21,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,6 +40,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +73,10 @@ import com.arbdevai.gemasrush.R
 import com.arbdevai.gemasrush.data.RunResult
 import com.arbdevai.gemasrush.data.Skins
 import com.arbdevai.gemasrush.game.Assets
+import com.arbdevai.gemasrush.game.BannerKind
 import com.arbdevai.gemasrush.game.Engine
+import com.arbdevai.gemasrush.game.HudPublisher
+import com.arbdevai.gemasrush.game.HudState
 import com.arbdevai.gemasrush.game.Renderer
 import com.arbdevai.gemasrush.game.SoundFx
 import com.arbdevai.gemasrush.game.Worlds
@@ -101,6 +111,8 @@ fun GameScreen(
     var lastFever by remember(round) { mutableIntStateOf(engine.feverCount) }
     var lastWorld by remember(round) { mutableIntStateOf(engine.worldIndex) }
     var lastStars by remember(round) { mutableIntStateOf(0) }
+    val hudPublisher = remember(round) { HudPublisher(engine) }
+    val hud by hudPublisher.state.collectAsState()
 
     BackHandler { if (!finished) paused = !paused else onExit() }
 
@@ -122,6 +134,7 @@ fun GameScreen(
                     if (engine.worldIndex != lastWorld) { lastWorld = engine.worldIndex; sound.world() }
                     if (engine.stars > lastStars) { lastStars = engine.stars; sound.pickup() }
                     if (engine.gameOver) finished = true
+                    hudPublisher.publish(engine)
                     frame++
                 }
                 last = now
@@ -154,31 +167,18 @@ fun GameScreen(
         }
 
         GameHud(
-            engine = engine,
+            hud = hud,
             paused = paused,
             reducedMotion = reducedMotion,
             onPause = { if (!finished) paused = !paused }
         )
 
-        if (!touched && engine.time < 4f && !paused && !finished) {
+        if (!touched && hud.timeTenths < 40 && !paused && !finished) {
             DragHint(reducedMotion, Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
         }
 
-        if (engine.bannerTimer > 0 && !finished) {
-            Text(
-                engine.banner,
-                modifier = Modifier.align(Alignment.Center)
-                    .shadow(6.dp, RoundedCornerShape(50))
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.94f))
-                    .padding(horizontal = 22.dp, vertical = 11.dp),
-                fontSize = 24.sp, fontWeight = FontWeight.Black, color = GemasInk,
-                textAlign = TextAlign.Center
-            )
-        }
-
         if (paused && !finished) {
-            PauseOverlay(engine.world.name, engine.wave, { paused = false }, onExit)
+            PauseOverlay(Worlds.all[hud.worldIndex].name, hud.wave, { paused = false }, onExit)
         }
         if (finished) {
             RewardOverlay(
@@ -210,7 +210,7 @@ private fun Engine.toRunResult(): RunResult = RunResult(
 )
 
 @Composable
-private fun GameHud(engine: Engine, paused: Boolean, reducedMotion: Boolean, onPause: () -> Unit) {
+private fun GameHud(hud: HudState, paused: Boolean, reducedMotion: Boolean, onPause: () -> Unit) {
     val transition = rememberInfiniteTransition(label = "comboPulse")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -218,11 +218,12 @@ private fun GameHud(engine: Engine, paused: Boolean, reducedMotion: Boolean, onP
         animationSpec = infiniteRepeatable(tween(650, easing = LinearEasing), RepeatMode.Restart),
         label = "comboPhase"
     )
-    val comboScale = if (reducedMotion || engine.combo == 0) 1f else 1f + sin(phase) * 0.045f
+    val comboActive = hud.combo > 0 || hud.fever
+    val comboScale = if (reducedMotion || !comboActive) 1f else 1f + sin(phase) * 0.04f
 
     Column(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row(
@@ -231,17 +232,17 @@ private fun GameHud(engine: Engine, paused: Boolean, reducedMotion: Boolean, onP
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 repeat(5) { index ->
-                    if (index < maxOf(engine.lives, 3)) {
+                    if (index < maxOf(hud.lives, 3)) {
                         Image(
                             painterResource(R.drawable.ui_heart),
-                            contentDescription = if (index < engine.lives) "Nyawa" else "Nyawa habis",
-                            modifier = Modifier.size(27.dp).alpha(if (index < engine.lives) 1f else 0.22f),
-                            colorFilter = if (index < engine.lives) null else ColorFilter.tint(Color.Gray)
+                            contentDescription = if (index < hud.lives) "Nyawa" else "Nyawa habis",
+                            modifier = Modifier.size(27.dp).alpha(if (index < hud.lives) 1f else 0.22f),
+                            colorFilter = if (index < hud.lives) null else ColorFilter.tint(Color.Gray)
                         )
                     }
                 }
             }
-            IconChip(R.drawable.ui_star, formatScore(engine.score.toInt()))
+            IconChip(R.drawable.ui_star, formatScore(hud.score))
             Box(
                 Modifier.size(50.dp).shadow(4.dp, CircleShape).clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.94f))
@@ -256,37 +257,36 @@ private fun GameHud(engine: Engine, paused: Boolean, reducedMotion: Boolean, onP
                 )
             }
         }
-        Row(
-            Modifier.fillMaxWidth().graphicsLayer { scaleX = comboScale; scaleY = comboScale },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(painterResource(R.drawable.ui_flame), null, Modifier.size(38.dp))
-            Text(
-                if (engine.fever) "FEVER x2" else "x${engine.combo}",
-                fontWeight = FontWeight.Black, fontSize = 17.sp, color = GemasInk,
-                modifier = Modifier.clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.9f)).padding(horizontal = 9.dp, vertical = 4.dp)
-            )
-            Spacer(Modifier.size(8.dp))
-            Box(
-                Modifier.weight(1f).height(15.dp).clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.72f))
-            ) {
-                val progress = if (engine.fever) {
-                    (engine.feverTimer / 6f).coerceIn(0f, 1f)
-                } else {
-                    (engine.comboTimer / 3.2f).coerceIn(0f, 1f)
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (comboActive) {
+                Row(
+                    Modifier.graphicsLayer { scaleX = comboScale; scaleY = comboScale },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(painterResource(R.drawable.ui_flame), null, Modifier.size(34.dp))
+                    Text(
+                        if (hud.fever) "FEVER x2" else "x${hud.combo}",
+                        fontWeight = FontWeight.Black, fontSize = 16.sp, color = GemasInk,
+                        modifier = Modifier.clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.9f)).padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                    Spacer(Modifier.size(7.dp))
+                    Box(
+                        Modifier.width(118.dp).height(9.dp).clip(RoundedCornerShape(50))
+                            .background(Color(0xFF3A2430).copy(alpha = 0.42f))
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth(hud.comboProgress).height(9.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (hud.fever) GemasGold else GemasPink)
+                        )
+                    }
                 }
-                Box(
-                    Modifier.fillMaxWidth(progress).height(15.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(if (engine.fever) GemasGold else GemasPink)
-                )
             }
-            Spacer(Modifier.size(9.dp))
+            Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Worlds.all.indices.forEach { index ->
-                    val active = index == engine.worldIndex
+                    val active = index == hud.worldIndex
                     Box(
                         Modifier.size(if (active) 15.dp else 11.dp).clip(CircleShape)
                             .background(if (active) Color(Worlds.all[index].accent) else Color.White.copy(alpha = 0.75f))
@@ -294,10 +294,44 @@ private fun GameHud(engine: Engine, paused: Boolean, reducedMotion: Boolean, onP
                 }
             }
         }
+        AnimatedVisibility(
+            visible = hud.bannerKind != BannerKind.NONE && hud.banner.isNotEmpty(),
+            enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { -it / 2 },
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 2 }
+        ) {
+            val isWorld = hud.bannerKind == BannerKind.WORLD
+            Row(
+                Modifier.align(Alignment.CenterHorizontally)
+                    .shadow(3.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50))
+                    .background(if (isWorld) GemasPink else Color.White.copy(alpha = 0.92f))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painterResource(
+                        when (hud.bannerKind) {
+                            BannerKind.FEVER -> R.drawable.ui_flame
+                            BannerKind.EVENT -> R.drawable.ui_star
+                            BannerKind.WAVE -> R.drawable.ui_target
+                            else -> R.drawable.ui_cat
+                        }
+                    ),
+                    null, Modifier.size(24.dp)
+                )
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    hud.banner,
+                    fontSize = if (isWorld) 17.sp else 15.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (isWorld) Color.White else GemasInk,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
         val activePowers = buildList {
-            if (engine.shieldTimer > 0) add("Perisai")
-            if (engine.magnetTimer > 0) add("Magnet")
-            if (engine.slowTimer > 0) add("Lambat")
+            if (hud.shield) add("Perisai")
+            if (hud.magnet) add("Magnet")
+            if (hud.slow) add("Lambat")
         }
         if (activePowers.isNotEmpty()) {
             Text(

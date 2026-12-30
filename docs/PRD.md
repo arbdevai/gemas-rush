@@ -62,3 +62,13 @@
   Kurangi gerakan mematikan animasi dekoratif.
 - Migrasi v0.1.0 wajib menjaga package, signing, dan seluruh
   progres lokal; field baru memakai default aman.
+
+## 6. Perbaikan keterbacaan v0.2.1
+- HUD wajib real-time dari snapshot state, bukan membaca engine
+  mutable langsung di composition.
+- Tidak ada teks banner di tengah arena; chip kecil di bawah HUD.
+- Tidak ada garis combo/background/dinding yang mengganggu;
+  combo bar hanya saat aktif, background seamless, dinding balok
+  membulat dengan celah dan chevron jelas.
+- Entitas tidak tampil di bawah HUD; kepadatan awal rendah,
+  badge/HP bar hanya musuh besar/homing, floater dibatasi.

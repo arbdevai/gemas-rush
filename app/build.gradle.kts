@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Canonical: MAJOR*10000 + MINOR*100 + PATCH
-        versionCode = 200
-        versionName = "0.2.0"
+        versionCode = 210
+        versionName = "0.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

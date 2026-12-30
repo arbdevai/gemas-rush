@@ -38,6 +38,8 @@ class Renderer(private val assets: Assets) {
         }
         drawBackground(canvas, e, viewW, viewH)
         canvas.scale(scale, scale)
+        // Entitas tidak pernah tampil di bawah status bar/HUD.
+        canvas.clipRect(0f, e.safeTop, e.width, e.height)
 
         drawWalls(canvas, e)
         for (c in e.collects) {
@@ -66,18 +68,20 @@ class Renderer(private val assets: Assets) {
             val resId = if (en.kind == EnemyKind.HOMING) e.world.homingRes
                 else e.world.enemyRes[en.variant % e.world.enemyRes.size]
             sprite(canvas, assets.bitmap(resId), en.x + wob * 0.3f, en.y, en.r * 2.15f)
-            warningBadge(canvas, en.x + en.r * 0.78f, en.y - en.r * 0.82f, if (en.kind == EnemyKind.HOMING) 3.4f else 2.8f)
+            if (en.kind != EnemyKind.NORMAL) {
+                warningBadge(canvas, en.x + en.r * 0.8f, en.y - en.r * 0.84f, if (en.kind == EnemyKind.HOMING) 2.5f else 2.1f)
+            }
             if (en.flash > 0) {
                 fill.color = Color.argb((en.flash.coerceIn(0f, 1f) * 170).toInt(), 255, 255, 255)
                 canvas.drawCircle(en.x, en.y, en.r, fill)
             }
-            if (en.hp < en.maxHp) {
-                val wBar = en.r * 1.7f
-                fill.color = Color.argb(170, 40, 10, 20)
-                canvas.drawRoundRect(RectF(en.x - wBar / 2, en.y - en.r - 4.4f, en.x + wBar / 2, en.y - en.r - 2.6f), 1f, 1f, fill)
+            if (en.kind != EnemyKind.NORMAL && en.hp < en.maxHp) {
+                val wBar = en.r * 1.45f
+                fill.color = Color.argb(150, 40, 10, 20)
+                canvas.drawRoundRect(RectF(en.x - wBar / 2, en.y - en.r - 3.6f, en.x + wBar / 2, en.y - en.r - 2.3f), 0.7f, 0.7f, fill)
                 fill.color = Color.rgb(255, 70, 90)
                 val frac = en.hp.toFloat() / en.maxHp
-                canvas.drawRoundRect(RectF(en.x - wBar / 2, en.y - en.r - 4.4f, en.x - wBar / 2 + wBar * frac, en.y - en.r - 2.6f), 1f, 1f, fill)
+                canvas.drawRoundRect(RectF(en.x - wBar / 2, en.y - en.r - 3.6f, en.x - wBar / 2 + wBar * frac, en.y - en.r - 2.3f), 0.7f, 0.7f, fill)
             }
         }
         for (b in e.bullets) {
@@ -101,9 +105,13 @@ class Renderer(private val assets: Assets) {
             canvas.drawCircle(p.x, p.y, 1.15f, fill)
         }
         drawPlayer(canvas, e, skinColor)
-        textPaint.textSize = 5.2f
+        textPaint.textSize = 4.6f
         for (f in e.floaters) {
-            textPaint.alpha = (f.life * 255).toInt().coerceIn(0, 255)
+            val alpha = (f.life * 255).toInt().coerceIn(0, 255)
+            val half = textPaint.measureText(f.text) / 2f + 2.4f
+            fill.color = Color.argb((alpha * 0.55f).toInt(), 58, 24, 44)
+            canvas.drawRoundRect(RectF(f.x - half, f.y - 4.4f, f.x + half, f.y + 1.8f), 3f, 3f, fill)
+            textPaint.alpha = alpha
             canvas.drawText(f.text, f.x, f.y, textPaint)
         }
         textPaint.alpha = 255
@@ -112,12 +120,24 @@ class Renderer(private val assets: Assets) {
 
     private fun drawBackground(canvas: Canvas, e: Engine, viewW: Float, viewH: Float) {
         val bmp = assets.bitmap(e.world.bgRes)
-        val scroll = ((e.time * 26f) % viewH).toInt()
-        val dst1 = Rect(0, scroll - viewH.toInt(), viewW.toInt(), scroll)
-        val dst2 = Rect(0, scroll, viewW.toInt(), scroll + viewH.toInt())
+        val tileH = viewH
+        val travelled = e.time * 26f
+        val scroll = travelled % tileH
+        val baseIndex = (travelled / tileH).toInt()
         paint.alpha = 255
-        canvas.drawBitmap(bmp, null, dst1, paint)
-        canvas.drawBitmap(bmp, null, dst2, paint)
+        // Tile dicerminkan bergantian agar sambungan tidak membentuk garis.
+        for (i in -1..1) {
+            val top = scroll + i * tileH
+            val tileIndex = baseIndex - i
+            canvas.save()
+            canvas.clipRect(0f, top, viewW, top + tileH)
+            if (tileIndex % 2 != 0) {
+                canvas.translate(0f, top * 2f + tileH)
+                canvas.scale(1f, -1f)
+            }
+            canvas.drawBitmap(bmp, null, RectF(0f, top, viewW, top + tileH), paint)
+            canvas.restore()
+        }
         // Redam latar agar entitas aktif terbaca.
         fill.color = Color.argb(30, 255, 250, 240)
         canvas.drawRect(0f, 0f, viewW, viewH, fill)
@@ -125,37 +145,58 @@ class Renderer(private val assets: Assets) {
 
     private fun drawWalls(canvas: Canvas, e: Engine) {
         for (w in e.walls) {
-            val h = 7f
             val gapL = w.gapX - w.gapW / 2
             val gapR = w.gapX + w.gapW / 2
-            hazardBar(canvas, 0f, w.y - h / 2, gapL, w.y + h / 2)
-            hazardBar(canvas, gapR, w.y - h / 2, e.width, w.y + h / 2)
-            fill.color = Color.rgb(20, 160, 90)
-            canvas.drawCircle(gapL, w.y, 1.8f, fill)
-            canvas.drawCircle(gapR, w.y, 1.8f, fill)
+            blockRow(canvas, 0f, gapL, w.y, e.worldIndex)
+            blockRow(canvas, gapR, e.width, w.y, e.worldIndex)
+            // Tiang celah hijau + chevron penunjuk arah masuk celah.
+            for (edge in listOf(gapL, gapR)) {
+                fill.color = Color.rgb(20, 160, 90)
+                canvas.drawRoundRect(RectF(edge - 1.5f, w.y - 5.4f, edge + 1.5f, w.y + 5.4f), 1.5f, 1.5f, fill)
+                fill.color = Color.WHITE
+                canvas.drawCircle(edge, w.y, 0.85f, fill)
+            }
+            chevron(canvas, w.gapX, w.y - 8.6f, 2.6f)
+            chevron(canvas, w.gapX, w.y + 8.6f, 2.6f)
+            // Peringatan masuk kecil di tepi atas zona aman, tidak menutupi arena.
+            if (w.y < e.safeTop + 4f) {
+                warningBadge(canvas, gapL, e.safeTop + 5f, 2.4f)
+                warningBadge(canvas, gapR, e.safeTop + 5f, 2.4f)
+            }
         }
     }
 
-    private fun hazardBar(canvas: Canvas, l: Float, t: Float, r: Float, b: Float) {
-        if (r <= l) return
-        fill.color = Color.rgb(122, 16, 32)
-        canvas.drawRect(l, t, r, b, fill)
-        fill.color = Color.rgb(255, 247, 232)
-        var x = l - 6f
-        while (x < r) {
-            val path = android.graphics.Path()
-            path.moveTo(x, b); path.lineTo(x + 3.5f, t); path.lineTo(x + 7f, t); path.lineTo(x + 3.5f, b)
-            path.close()
-            canvas.save()
-            canvas.clipRect(l, t, r, b)
-            canvas.drawPath(path, fill)
-            canvas.restore()
-            x += 10f
+    private fun blockRow(canvas: Canvas, from: Float, to: Float, cy: Float, worldIndex: Int) {
+        if (to <= from) return
+        val blockW = 11.5f
+        val colors = when (worldIndex) {
+            1 -> listOf(Color.rgb(122, 72, 42), Color.rgb(146, 90, 52))
+            2 -> listOf(Color.rgb(46, 112, 150), Color.rgb(62, 134, 172))
+            else -> listOf(Color.rgb(190, 62, 104), Color.rgb(214, 84, 124))
         }
+        var x = from
+        var i = 0
+        while (x < to) {
+            val right = minOf(x + blockW, to)
+            fill.color = colors[i % colors.size]
+            canvas.drawRoundRect(RectF(x + 0.45f, cy - 4.1f, right - 0.45f, cy + 4.1f), 3.4f, 3.4f, fill)
+            fill.color = Color.argb(90, 255, 255, 255)
+            canvas.drawRoundRect(RectF(x + 1.4f, cy - 3.2f, right - 1.4f, cy - 1.2f), 1.6f, 1.6f, fill)
+            x += blockW
+            i++
+        }
+    }
+
+    private fun chevron(canvas: Canvas, x: Float, y: Float, r: Float) {
+        val path = android.graphics.Path()
+        path.moveTo(x - r, y - r * 0.55f)
+        path.lineTo(x, y + r * 0.55f)
+        path.lineTo(x + r, y - r * 0.55f)
         fill.style = Paint.Style.STROKE
-        fill.strokeWidth = 0.9f
-        fill.color = Color.rgb(70, 5, 18)
-        canvas.drawRect(l, t, r, b, fill)
+        fill.strokeWidth = 1.15f
+        fill.strokeCap = Paint.Cap.ROUND
+        fill.color = Color.argb(215, 20, 160, 90)
+        canvas.drawPath(path, fill)
         fill.style = Paint.Style.FILL
     }
 

@@ -1,8 +1,8 @@
 # Project State
 
 ## Status
-- Fase: v0.2.0 UI/UX anak, CI hijau, release diterbitkan
-- Versi: 0.2.0 (versionCode 200), package com.arbdevai.gemasrush,
+- Fase: v0.2.1 perbaikan layout/HUD dari screenshot HP user, menunggu CI
+- Versi: 0.2.1 (versionCode 210), package com.arbdevai.gemasrush,
   minSdk 26, target/compile SDK 36
 - Repo: https://github.com/arbdevai/gemas-rush
 - Release: https://github.com/arbdevai/gemas-rush/releases/tag/v0.1.0
@@ -97,3 +97,25 @@
   lama; diperbaiki dengan rememberUpdatedState sebelum release.
 - Belum phone-proven v0.2.0: rasa UI/carousel/HUD di HP, klaim
   hadiah/misi/stiker di HP, performa Redmi 9C, updater dari v0.1.0.
+
+## v0.2.1 perbaikan dari screenshot HP (2026-12-31)
+- User mencoba v0.2.0 di HP: skor/combo HUD membeku 0, teks banner
+  di tengah mengganggu, garis combo/background/dinding mengganggu,
+  layout terlalu ramai. Akar: HUD membaca engine mutable di
+  composition tanpa snapshot trigger; frame hanya dibaca Canvas.
+- HUD kini snapshot immutable HudState lewat StateFlow
+  (HudPublisher), progress dikuantisasi 1/40. Unit test membuktikan
+  skor/combo bergerak dari 0 dan sama dengan engine/hasil akhir.
+- Banner pindah chip kecil di bawah HUD, fade/slide singkat;
+  dunia 1,6 detik, gelombang/event/FEVER 0,9-1,0 detik berikon.
+- Combo bar hanya saat combo/FEVER aktif, 118x9dp, track gelap
+  transparan. Background tile dicerminkan agar seamless.
+- Dinding jadi balok membulat per dunia + tiang celah hijau +
+  chevron; peringatan masuk kecil di zona aman.
+- Zona aman arena di bawah HUD (clip safeTop), spawn lebih jarang
+  di awal dan berjarak minimum, badge/HP bar hanya big/homing,
+  floater maksimum 4 dan digabung, koleksi biasa tanpa floater.
+- Hitungan: kill memberi combo kecil tiap 3 kill; combo
+  dikonsumsi saat FEVER mulai agar tidak retrigger; sumber skor
+  HUD/hasil/progres sama. Balance inti lain tidak diubah.
+- Belum phone-proven: seluruh perbaikan v0.2.1 di HP user.

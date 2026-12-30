@@ -40,7 +40,10 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
     var time = 0f
     var gameOver = false
     var banner = ""
+    var bannerKind = BannerKind.NONE
     var bannerTimer = 0f
+    /** Zona aman di bawah HUD (unit arena); entitas tidak tampil di atas garis ini. */
+    val safeTop = 29f
     var shake = 0f
 
     var playerX = 50f
@@ -67,8 +70,9 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
     val floaters = mutableListOf<Floater>()
 
     private var fireTimer = 0f
-    private var enemyTimer = 0.6f
-    private var collectTimer = 0.3f
+    private var enemyTimer = 1.15f
+    private var collectTimer = 0.55f
+    private var killComboCounter = 0
     private var powerTimer = 9f
     private var wallTimer = 16f
     private var eventTimer = 20f
@@ -82,13 +86,39 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
     val nextWorld: Int get() = (worldIndex + 1) % Worlds.all.size
 
     init {
-        banner = world.name
-        bannerTimer = 2.2f
+        showBanner(world.name, BannerKind.WORLD, 1.6f)
     }
 
-    private fun showBanner(text: String) {
+    private fun showBanner(text: String, kind: BannerKind, duration: Float) {
         banner = text
-        bannerTimer = 2.2f
+        bannerKind = kind
+        bannerTimer = duration
+    }
+
+    /** Floater dibatasi maksimum 4 dan teks sama digabung agar tidak bertumpuk. */
+    private fun addFloater(x: Float, y: Float, text: String) {
+        val existing = floaters.firstOrNull { it.text == text }
+        if (existing != null) {
+            existing.x = x; existing.y = y; existing.life = 0.85f
+            return
+        }
+        if (floaters.size >= 4) floaters.removeAt(0)
+        floaters += Floater(x, y, text, life = 0.85f)
+    }
+
+    /** Pilih x spawn yang tidak terlalu dekat entitas lain di zona atas. */
+    private fun spawnX(margin: Float): Float {
+        var best = margin + random.nextFloat() * (width - margin * 2)
+        var bestDist = -1f
+        repeat(6) {
+            val candidate = margin + random.nextFloat() * (width - margin * 2)
+            var nearest = Float.MAX_VALUE
+            for (e in enemies) if (e.y < safeTop + 18f) nearest = min(nearest, abs(e.x - candidate))
+            for (c in collects) if (c.y < safeTop + 18f) nearest = min(nearest, abs(c.x - candidate))
+            if (nearest > bestDist) { bestDist = nearest; best = candidate }
+            if (bestDist >= 17f) return best
+        }
+        return best
     }
 
     fun update(dtRaw: Float, targetX: Float?, targetY: Float?) {
@@ -124,14 +154,14 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
             worldTimer = 0f
             worldIndex = nextWorld
             visitedWorldsMask = visitedWorldsMask or (1 shl worldIndex)
-            showBanner("DUNIA BARU: ${world.name}")
+            showBanner(world.name, BannerKind.WORLD, 1.6f)
             burst(playerX, playerY, 18, gold = true)
         }
         waveTimer += dt
         if (waveTimer >= 20f) {
             waveTimer = 0f
             wave++
-            showBanner("Gelombang $wave")
+            showBanner("Gelombang $wave", BannerKind.WAVE, 0.9f)
         }
 
         spawn(dt)
@@ -143,11 +173,11 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
     private fun spawn(dt: Float) {
         enemyTimer -= dt
         if (enemyTimer <= 0f) {
-            enemyTimer = max(0.42f, 1.05f - wave * 0.07f) * (0.75f + random.nextFloat() * 0.5f)
+            enemyTimer = max(0.58f, 1.28f - wave * 0.08f) * (0.8f + random.nextFloat() * 0.45f)
             val big = random.nextFloat() < 0.18f
             val hp = if (big) 6 + wave else 2 + wave / 2
             enemies += Enemy(
-                x = 8f + random.nextFloat() * (width - 16f), y = -10f,
+                x = spawnX(9f), y = -14f,
                 r = if (big) 9f else 6.5f, hp = hp, maxHp = hp,
                 kind = if (big) EnemyKind.BIG else EnemyKind.NORMAL,
                 variant = random.nextInt(2),
@@ -161,18 +191,18 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
             if (wave >= 2) {
                 val hp = 8 + wave
                 enemies += Enemy(
-                    x = 12f + random.nextFloat() * (width - 24f), y = -12f,
+                    x = spawnX(13f), y = -16f,
                     r = 8.5f, hp = hp, maxHp = hp, kind = EnemyKind.HOMING,
                     variant = 0, vx = 0f, vy = 13f
                 )
-                floaters += Floater(width / 2, 26f, "Musuh bermahkota datang")
+                addFloater(width / 2, safeTop + 8f, "Musuh bermahkota")
             }
         }
         collectTimer -= dt
         if (collectTimer <= 0f) {
-            collectTimer = 0.65f + random.nextFloat() * 0.5f
+            collectTimer = 0.85f + random.nextFloat() * 0.55f
             collects += Collect(
-                7f + random.nextFloat() * (width - 14f), -6f,
+                spawnX(8f), -10f,
                 gold = random.nextFloat() < 0.14f, vy = 20f + random.nextFloat() * 8f
             )
         }
@@ -180,35 +210,34 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
         if (powerTimer <= 0f) {
             powerTimer = 10f + random.nextFloat() * 5f
             powers += PowerDrop(
-                10f + random.nextFloat() * (width - 20f), -8f,
+                spawnX(11f), -12f,
                 PowerKind.entries[random.nextInt(PowerKind.entries.size)]
             )
         }
         wallTimer -= dt
         if (wallTimer <= 0f) {
             wallTimer = 17f + random.nextFloat() * 5f
-            walls += Wall(-8f, 20f + random.nextFloat() * (width - 40f), 30f)
-            floaters += Floater(width / 2, 24f, "Dinding kebal, cari celahnya")
+            walls += Wall(-10f, 22f + random.nextFloat() * (width - 44f), 32f)
         }
         eventTimer -= dt
         if (eventTimer <= 0f) {
             eventTimer = 21f + random.nextFloat() * 8f
             if (random.nextBoolean()) {
-                showBanner("Hujan bintang")
-                repeat(12) {
+                showBanner("Hujan bintang", BannerKind.EVENT, 1.0f)
+                repeat(9) {
                     collects += Collect(
-                        6f + random.nextFloat() * (width - 12f),
-                        -6f - random.nextFloat() * 40f,
+                        spawnX(7f),
+                        -10f - random.nextFloat() * 52f,
                         gold = random.nextFloat() < 0.2f, vy = 24f
                     )
                 }
             } else {
-                showBanner("Badai musuh")
-                repeat(7) {
+                showBanner("Badai musuh", BannerKind.EVENT, 1.0f)
+                repeat(5) {
                     val hp = 2 + wave / 2
                     enemies += Enemy(
-                        8f + random.nextFloat() * (width - 16f),
-                        -10f - random.nextFloat() * 36f,
+                        spawnX(9f),
+                        -14f - random.nextFloat() * 48f,
                         6.5f, hp, hp, EnemyKind.NORMAL, random.nextInt(2),
                         0f, 20f + wave
                     )
@@ -260,7 +289,7 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
                     addCombo(1)
                     val gain = 6 * multiplier
                     score += gain
-                    floaters += Floater(playerX, playerY - 14f, "NYARIS +$gain")
+                    addFloater(playerX, playerY - 14f, "NYARIS +$gain")
                 }
             }
             if (e.y > height + 14f) itE.remove()
@@ -295,7 +324,10 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
         if (combo >= 15 && feverTimer <= 0f) {
             feverTimer = 6f
             feverCount++
-            showBanner("FEVER poin dobel")
+            // Combo dikonsumsi FEVER agar tidak langsung retrigger.
+            combo = 0
+            comboTimer = 0f
+            showBanner("FEVER poin dobel", BannerKind.FEVER, 1.0f)
             burst(playerX, playerY, 22, gold = true)
         }
     }
@@ -327,13 +359,18 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
                     if (e.hp <= 0) {
                         deadEnemies += e
                         kills++
+                        killComboCounter++
+                        if (killComboCounter >= 3) {
+                            killComboCounter = 0
+                            addCombo(1)
+                        }
                         val gain = (when (e.kind) {
                             EnemyKind.HOMING -> 80
                             EnemyKind.BIG -> 45
                             EnemyKind.NORMAL -> 25
                         }) * multiplier
                         score += gain
-                        floaters += Floater(e.x, e.y, "+$gain")
+                        addFloater(e.x, e.y, "+$gain")
                         burst(e.x, e.y, 16, gold = true)
                         if (random.nextFloat() < 0.22f) {
                             collects += Collect(e.x, e.y, gold = random.nextFloat() < 0.25f, vy = 18f)
@@ -356,7 +393,7 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
                 addCombo(if (c.gold) 3 else 1)
                 val gain = (if (c.gold) 50 else 10) * multiplier
                 score += gain
-                floaters += Floater(c.x, c.y, "+$gain")
+                if (c.gold) addFloater(c.x, c.y, "+$gain")
                 burst(c.x, c.y, 8, gold = true)
             }
             hit
@@ -387,14 +424,14 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
                 } else if (w.y > playerY + 4f) {
                     w.resolved = true
                     score += 30 * multiplier
-                    floaters += Floater(playerX, playerY - 14f, "Lolos +${30 * multiplier}")
+                    addFloater(playerX, playerY - 14f, "Lolos +${30 * multiplier}")
                 }
             }
         }
     }
 
     private fun applyPower(kind: PowerKind) {
-        floaters += Floater(playerX, playerY - 16f, Worlds.powerName(kind))
+        addFloater(playerX, playerY - 16f, Worlds.powerName(kind))
         burst(playerX, playerY, 14, gold = true)
         when (kind) {
             PowerKind.SHIELD -> shieldTimer = 8f
@@ -405,6 +442,8 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
                 val gain = enemies.size * 20 * multiplier
                 score += gain
                 kills += enemies.size
+                killComboCounter = 0
+                if (gain > 0) addFloater(playerX, playerY - 20f, "Bom +$gain")
                 enemies.forEach { burst(it.x, it.y, 10, gold = false) }
                 enemies.clear()
                 shake = 1f
@@ -416,7 +455,7 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
         if (shieldTimer > 0) {
             shieldTimer = 0f
             invuln = 1.2f
-            floaters += Floater(playerX, playerY - 16f, "Perisai pecah")
+            addFloater(playerX, playerY - 16f, "Perisai pecah")
             burst(playerX, playerY, 16, gold = false)
             return
         }
