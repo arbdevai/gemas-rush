@@ -3,7 +3,7 @@
 ## Status
 - Fase: Bagian 1 scaffold + CI
 - Versi: 0.1.0 (versionCode 100)
-- CI terakhir: menunggu push Bagian 1
+- CI terakhir: Bagian 1 gagal signing PKCS12 (run 52804738681), diperbaiki
 
 ## Selesai
 - [x] Repo arbdevai/gemas-rush dibuat public
@@ -14,4 +14,4 @@
 - [ ] Bagian 5 release + verifikasi APK
 
 ## Known CI Failure Patterns
-- (belum ada)
+- Keystore PKCS12: key password wajib sama dengan store password, kalau beda packageDebug gagal BadPaddingException. Secret KEY_PASSWORD disamakan dengan KEYSTORE_PASSWORD.
