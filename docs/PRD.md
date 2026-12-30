@@ -72,3 +72,16 @@
   membulat dengan celah dan chevron jelas.
 - Entitas tidak tampil di bawah HUD; kepadatan awal rendah,
   badge/HP bar hanya musuh besar/homing, floater dibatasi.
+
+## 7. Ekonomi SoCute Coin v0.3.0
+- Mata uang resmi SoCute Coin, simbol S, singkatan SC, logo varian A:
+  koin emas, S pink, telinga kucing + pita, sparkle. Bukan B/C.
+- Pendapatan ronde 10-150 SC, misi 40-100 SC, hadiah harian 75 SC,
+  naik level 100 x level. Tanpa iklan/IAP.
+- Migrasi pemain lama satu kali: totalStars + totalKills/10 +
+  level x 50 SC, flag anti-dobel, progres tidak reset.
+- Toko segmen Karakter | Senjata. Empat upgrade lima level:
+  Kekuatan, Kecepatan, Cabang, Magnet; efek nyata di Engine.
+- Tiga karakter dasar gratis, tiga premium 450/600/900 SC dengan
+  aset berbeda, owned persisten, Beli lalu Pakai, anti-dobel.
+- Selesai ronde menampilkan +XP, +SC, saldo, bar XP, NAIK LEVEL.

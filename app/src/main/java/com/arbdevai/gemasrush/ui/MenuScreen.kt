@@ -79,6 +79,7 @@ fun MenuScreen(
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             IconChip(R.drawable.ui_star, "Lv ${progress.level}")
+            CoinChip(progress.coins)
             IconChip(R.drawable.ui_trophy, formatScore(progress.bestScore))
             IconChip(R.drawable.ui_flame, "${progress.streakDays}")
         }
@@ -89,10 +90,19 @@ fun MenuScreen(
             }
             BobbingImage(R.drawable.ui_star, null, Modifier.size(72.dp), progress.reducedMotion)
         }
-        CuteProgress(
-            if (progress.xpToNext == 0) 0f else progress.xpInLevel.toFloat() / progress.xpToNext,
-            Modifier.fillMaxWidth(), 12.dp
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Level ${progress.level}", fontWeight = FontWeight.Black, color = GemasInk)
+                Text(
+                    "${progress.xpInLevel}/${progress.xpToNext} XP",
+                    fontWeight = FontWeight.Black, color = GemasPinkDark
+                )
+            }
+            CuteProgress(
+                if (progress.xpToNext == 0) 0f else progress.xpInLevel.toFloat() / progress.xpToNext,
+                Modifier.fillMaxWidth(), 14.dp
+            )
+        }
 
         HorizontalPager(
             state = pagerState,
@@ -109,7 +119,13 @@ fun MenuScreen(
                 Image(painterResource(world.enemyRes[0]), null, Modifier.size(76.dp).align(Alignment.TopStart).padding(12.dp))
                 Image(painterResource(world.collectGoldRes), null, Modifier.size(70.dp).align(Alignment.TopEnd).padding(12.dp))
                 BobbingImage(
-                    world.playerRes, "Karakter ${world.name}",
+                    premiumCharacterRes(progress.selectedCharacter)
+                        ?.takeIf {
+                            com.arbdevai.gemasrush.data.Economy.premiumCharacters
+                                .firstOrNull { def -> def.id == progress.selectedCharacter }
+                                ?.worldIndex == page
+                        } ?: world.playerRes,
+                    "Karakter ${world.name}",
                     Modifier.size(190.dp).align(Alignment.BottomCenter).padding(bottom = 42.dp),
                     progress.reducedMotion
                 )

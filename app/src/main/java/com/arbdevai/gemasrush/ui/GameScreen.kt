@@ -2,6 +2,7 @@ package com.arbdevai.gemasrush.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -70,11 +71,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arbdevai.gemasrush.R
+import com.arbdevai.gemasrush.data.Progress
 import com.arbdevai.gemasrush.data.RunResult
+import com.arbdevai.gemasrush.data.RunReward
 import com.arbdevai.gemasrush.data.Skins
 import com.arbdevai.gemasrush.game.Assets
 import com.arbdevai.gemasrush.game.BannerKind
 import com.arbdevai.gemasrush.game.Engine
+import com.arbdevai.gemasrush.game.EngineUpgrades
 import com.arbdevai.gemasrush.game.HudPublisher
 import com.arbdevai.gemasrush.game.HudState
 import com.arbdevai.gemasrush.game.Renderer
@@ -84,6 +88,8 @@ import kotlin.math.sin
 
 @Composable
 fun GameScreen(
+    progress: Progress,
+    previewRun: (RunResult) -> RunReward,
     startWorld: Int,
     skinId: String,
     soundOn: Boolean,
@@ -96,7 +102,17 @@ fun GameScreen(
     val context = LocalContext.current
     var round by remember { mutableIntStateOf(0) }
     var roundStartWorld by remember { mutableIntStateOf(startWorld) }
-    val engine = remember(round) { Engine(roundStartWorld) }
+    val engine = remember(round) {
+        Engine(
+            roundStartWorld,
+            upgrades = EngineUpgrades(
+                power = progress.upgradePower,
+                fireRate = progress.upgradeFireRate,
+                branch = progress.upgradeBranch,
+                magnet = progress.upgradeMagnet
+            )
+        )
+    }
     val renderer = remember { Renderer(Assets(context.applicationContext)) }
     val sound = remember(soundOn, vibrateOn) { SoundFx(context, soundOn, vibrateOn) }
     DisposableEffect(sound) { onDispose { sound.release() } }
@@ -162,7 +178,8 @@ fun GameScreen(
             @Suppress("UNUSED_EXPRESSION") frame
             renderer.draw(
                 drawContext.canvas.nativeCanvas, engine,
-                Skins.byId(skinId).color, size.width, size.height
+                Skins.byId(skinId).color, size.width, size.height,
+                premiumCharacterRes(progress.selectedCharacter)
             )
         }
 
@@ -183,6 +200,8 @@ fun GameScreen(
         if (finished) {
             RewardOverlay(
                 engine = engine,
+                progress = progress,
+                reward = previewRun(engine.toRunResult()),
                 bestScore = bestScore,
                 reducedMotion = reducedMotion,
                 onMenu = {
@@ -390,6 +409,8 @@ private fun PauseOverlay(worldName: String, wave: Int, onResume: () -> Unit, onE
 @Composable
 private fun RewardOverlay(
     engine: Engine,
+    progress: Progress,
+    reward: RunReward,
     bestScore: Int,
     reducedMotion: Boolean,
     onMenu: () -> Unit,
@@ -435,6 +456,49 @@ private fun RewardOverlay(
                 formatScore(engine.score.toInt()),
                 fontSize = 46.sp, fontWeight = FontWeight.Black, color = GemasInk
             )
+            if (reward.levelAfter > reward.levelBefore) {
+                Text(
+                    "NAIK LEVEL ${reward.levelAfter}!",
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(GemasGold)
+                        .padding(horizontal = 16.dp, vertical = 7.dp),
+                    fontSize = 20.sp, fontWeight = FontWeight.Black, color = GemasInk
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                StatChip(R.drawable.ui_star, "+${reward.xpGain} XP", Modifier.weight(1f))
+                StatChip(
+                    R.drawable.ui_socute_coin,
+                    "+${reward.coinGain + reward.levelCoinReward} SC",
+                    Modifier.weight(1f)
+                )
+                StatChip(R.drawable.ui_socute_coin, "${formatScore(reward.progress.coins)} SC", Modifier.weight(1f))
+            }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(
+                        "Level ${reward.progress.level}",
+                        fontWeight = FontWeight.Black, color = GemasInk
+                    )
+                    Text(
+                        "${reward.progress.xpInLevel}/${reward.progress.xpToNext} XP",
+                        fontWeight = FontWeight.Black, color = GemasPinkDark
+                    )
+                }
+                val xpTarget = if (reward.progress.xpToNext == 0) 0f
+                    else reward.progress.xpInLevel.toFloat() / reward.progress.xpToNext
+                val xpAnimated by animateFloatAsState(
+                    targetValue = xpTarget,
+                    animationSpec = tween(if (reducedMotion) 0 else 900),
+                    label = "xpGain"
+                )
+                CuteProgress(xpAnimated, Modifier.fillMaxWidth(), 15.dp)
+                if (reward.levelCoinReward > 0) {
+                    Text(
+                        "Hadiah naik level +${reward.levelCoinReward} SC",
+                        fontWeight = FontWeight.Bold, color = GemasInk.copy(alpha = 0.75f)
+                    )
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 StatChip(R.drawable.ui_star, "${engine.stars}", Modifier.weight(1f))
                 StatChip(engine.world.enemyRes[0], "${engine.kills}", Modifier.weight(1f))

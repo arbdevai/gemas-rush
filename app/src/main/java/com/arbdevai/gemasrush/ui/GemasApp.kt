@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.arbdevai.gemasrush.data.Daily
+import com.arbdevai.gemasrush.data.Economy
 import com.arbdevai.gemasrush.data.Progress
 import com.arbdevai.gemasrush.data.ProgressStore
 import com.arbdevai.gemasrush.data.Rewards
@@ -50,6 +51,8 @@ fun GemasApp() {
         Box(Modifier.fillMaxSize().padding(inner)) {
             if (playing) {
                 GameScreen(
+                    progress = progress,
+                    previewRun = { result -> store.previewRun(progress, result) },
                     startWorld = progress.selectedWorld,
                     skinId = progress.selectedSkin,
                     soundOn = progress.soundOn,
@@ -57,9 +60,9 @@ fun GemasApp() {
                     reducedMotion = progress.reducedMotion,
                     bestScore = progress.bestScore,
                     onFinish = { result: RunResult, replay: Boolean ->
-                        val (next, gain) = store.recordRun(progress, result)
-                        progress = next
-                        lastXpGain = gain
+                        val reward = store.recordRun(progress, result)
+                        progress = reward.progress
+                        lastXpGain = reward.xpGain
                         lastScore = result.score
                         playing = replay
                         if (!replay) tab = GemasTab.HOME
@@ -105,9 +108,28 @@ fun GemasApp() {
                     GemasTab.CHARACTERS -> CharactersScreen(
                         progress = progress,
                         onSelectWorld = { index ->
-                            update { it.copy(selectedWorld = index, nextWorld = index) }
+                            update { cur ->
+                                cur.copy(
+                                    selectedWorld = index, nextWorld = index,
+                                    selectedCharacter = "basic"
+                                )
+                            }
                         },
                         onSelectSkin = { id -> update { it.copy(selectedSkin = id) } },
+                        onBuyCharacter = { id -> claim(Economy.buyCharacter(progress, id)) },
+                        onSelectCharacter = { id ->
+                            val def = Economy.premiumCharacters.firstOrNull { it.id == id }
+                            if (def != null && id in progress.ownedCharacters) {
+                                update { cur ->
+                                    cur.copy(
+                                        selectedCharacter = id,
+                                        selectedWorld = def.worldIndex,
+                                        nextWorld = def.worldIndex
+                                    )
+                                }
+                            }
+                        },
+                        onBuyUpgrade = { id -> claim(Economy.buyUpgrade(progress, id)) },
                         onPlay = { playing = true }
                     )
                     GemasTab.REWARDS -> RewardsScreen(

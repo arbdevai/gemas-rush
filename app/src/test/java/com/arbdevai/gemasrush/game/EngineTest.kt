@@ -68,6 +68,20 @@ class EngineTest {
         }
     }
 
+    @Test fun permanentUpgradesAffectEngine() {
+        val base = Engine(0, Random(21))
+        val upgraded = Engine(
+            0, Random(21),
+            EngineUpgrades(power = 4, fireRate = 5, branch = 4, magnet = 5)
+        )
+        assertTrue(upgraded.bulletDamage > base.bulletDamage)
+        assertTrue(upgraded.fireIntervalMultiplier < base.fireIntervalMultiplier)
+        assertEquals(2, upgraded.branchBullets)
+        assertTrue(upgraded.magnetRadius > base.magnetRadius)
+        upgraded.update(1f / 60f, 50f, 120f)
+        assertTrue(upgraded.bullets.size >= 3)
+    }
+
     @Test fun comboDecays() {
         val e = Engine(1, Random(5))
         e.combo = 10

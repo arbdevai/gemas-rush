@@ -29,7 +29,7 @@ class Renderer(private val assets: Assets) {
         setShadowLayer(4f, 0f, 2f, Color.argb(160, 60, 10, 30))
     }
 
-    fun draw(canvas: Canvas, e: Engine, skinColor: Long, viewW: Float, viewH: Float) {
+    fun draw(canvas: Canvas, e: Engine, skinColor: Long, viewW: Float, viewH: Float, playerResOverride: Int? = null) {
         val scale = viewW / e.width
         canvas.save()
         if (e.shake > 0) {
@@ -104,7 +104,7 @@ class Renderer(private val assets: Assets) {
                 else Color.argb((p.life * 300).toInt().coerceIn(0, 255), 255, 110, 140)
             canvas.drawCircle(p.x, p.y, 1.15f, fill)
         }
-        drawPlayer(canvas, e, skinColor)
+        drawPlayer(canvas, e, skinColor, playerResOverride)
         textPaint.textSize = 4.6f
         for (f in e.floaters) {
             val alpha = (f.life * 255).toInt().coerceIn(0, 255)
@@ -200,7 +200,7 @@ class Renderer(private val assets: Assets) {
         fill.style = Paint.Style.FILL
     }
 
-    private fun drawPlayer(canvas: Canvas, e: Engine, skinColor: Long) {
+    private fun drawPlayer(canvas: Canvas, e: Engine, skinColor: Long, playerResOverride: Int?) {
         val blink = e.invuln > 0 && (e.time * 14).toInt() % 2 == 0
         // Bayangan, halo cream, dan jejak skin: penanda pemain tanpa cincin debug.
         fill.color = Color.argb(62, 60, 30, 40)
@@ -214,7 +214,7 @@ class Renderer(private val assets: Assets) {
         glow(canvas, e.playerX, e.playerY, 11.5f, Color.argb(54, 255, 247, 232))
         paint.alpha = if (blink) 110 else 255
         val squash = 1f - e.recoil.coerceIn(0f, 1f) * 0.08f
-        sprite(canvas, assets.bitmap(e.world.playerRes), e.playerX, e.playerY, 19f * squash)
+        sprite(canvas, assets.bitmap(playerResOverride ?: e.world.playerRes), e.playerX, e.playerY, 20f * squash)
         paint.alpha = 255
         if (e.shieldTimer > 0) {
             fill.style = Paint.Style.STROKE

@@ -1,8 +1,8 @@
 # Project State
 
 ## Status
-- Fase: v0.2.1 perbaikan layout/HUD dari screenshot HP user, menunggu CI
-- Versi: 0.2.1 (versionCode 210), package com.arbdevai.gemasrush,
+- Fase: v0.3.0 perbaikan layout/HUD + ekonomi SoCute Coin, menunggu CI
+- Versi: 0.3.0 (versionCode 300), package com.arbdevai.gemasrush,
   minSdk 26, target/compile SDK 36
 - Repo: https://github.com/arbdevai/gemas-rush
 - Release: https://github.com/arbdevai/gemas-rush/releases/tag/v0.1.0
@@ -119,3 +119,16 @@
   dikonsumsi saat FEVER mulai agar tidak retrigger; sumber skor
   HUD/hasil/progres sama. Balance inti lain tidak diubah.
 - Belum phone-proven: seluruh perbaikan v0.2.1 di HP user.
+
+## v0.3.0 SoCute Coin (2026-12-31)
+- Logo resmi varian A terkunci: koin emas, S pink, telinga kucing
+  + pita, sparkle; aset ui_socute_coin.webp. Varian B/C tidak dipakai.
+- Saldo SC tampil Beranda/Misi/Karakter/Hadiah/selesai ronde.
+- Migrasi saldo awal satu kali dari progres lama, transfer code
+  membawa coin/upgrade/karakter, kode lama tetap bisa dibaca.
+- XP/level terlihat dengan angka, bar animasi, NAIK LEVEL, hadiah SC.
+- Toko Karakter | Senjata: 4 upgrade x 5 level berpengaruh nyata,
+  3 karakter premium berasat beda 450/600/900 SC.
+- Unit test migrasi anti-dobel, pendapatan, beli anti-dobel/saldo
+  kurang, efek upgrade, level-up reward, transfer ekonomi.
+- Belum phone-proven: v0.3.0 di HP user.

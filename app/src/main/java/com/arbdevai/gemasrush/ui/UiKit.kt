@@ -254,3 +254,15 @@ fun ConfettiOverlay(modifier: Modifier = Modifier, reducedMotion: Boolean = fals
         }
     }
 }
+
+@Composable
+fun CoinChip(coins: Int) {
+    IconChip(R.drawable.ui_socute_coin, "${formatScore(coins)} SC")
+}
+
+fun premiumCharacterRes(id: String): Int? = when (id) {
+    "candy_royal" -> R.drawable.player_candy_royal
+    "forest_knight" -> R.drawable.player_forest_knight
+    "sea_queen" -> R.drawable.player_sea_queen
+    else -> null
+}

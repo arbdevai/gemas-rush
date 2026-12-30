@@ -24,7 +24,18 @@ class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float, var lif
 class Wall(var y: Float, val gapX: Float, val gapW: Float) { var resolved = false }
 class Floater(var x: Float, var y: Float, val text: String, var life: Float = 1.1f)
 
-class Engine(startWorld: Int, private val random: Random = Random.Default) {
+data class EngineUpgrades(
+    val power: Int = 0,
+    val fireRate: Int = 0,
+    val branch: Int = 0,
+    val magnet: Int = 0
+)
+
+class Engine(
+    startWorld: Int,
+    private val random: Random = Random.Default,
+    val upgrades: EngineUpgrades = EngineUpgrades()
+) {
     var width = 100f
     var height = 160f
 
@@ -83,6 +94,10 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
     val fever: Boolean get() = feverTimer > 0f
     val multiplier: Int get() = if (fever) 2 else 1
     val weaponLevel: Int get() = min(3, 1 + combo / 8)
+    val bulletDamage: Int get() = 1 + upgrades.power / 2
+    val fireIntervalMultiplier: Float get() = 1f - upgrades.fireRate * 0.07f
+    val branchBullets: Int get() = upgrades.branch / 2
+    val magnetRadius: Float get() = 18f + upgrades.magnet * 8f
     val nextWorld: Int get() = (worldIndex + 1) % Worlds.all.size
 
     init {
@@ -249,20 +264,27 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
     private fun fire(dt: Float) {
         fireTimer -= dt
         if (fireTimer > 0f) return
-        fireTimer = when {
+        fireTimer = (when {
             fever -> 0.16f
             weaponLevel >= 3 -> 0.15f
             weaponLevel == 2 -> 0.19f
             else -> 0.24f
-        }
+        }) * fireIntervalMultiplier
         recoil = 1f
         val speed = -95f
-        if (fever || weaponLevel >= 3) {
-            bullets += Bullet(playerX - 3.4f, playerY - playerR, -7f, speed)
-            bullets += Bullet(playerX + 3.4f, playerY - playerR, 7f, speed)
-            if (fever) bullets += Bullet(playerX, playerY - playerR - 2f, 0f, speed - 8f)
-        } else {
-            bullets += Bullet(playerX, playerY - playerR - 1f, 0f, speed)
+        val count = 1 + (weaponLevel - 1) + branchBullets + if (fever) 1 else 0
+        val offsets = when (count) {
+            1 -> listOf(0f)
+            2 -> listOf(-3.2f, 3.2f)
+            3 -> listOf(-4.2f, 0f, 4.2f)
+            4 -> listOf(-5.4f, -1.8f, 1.8f, 5.4f)
+            else -> listOf(-6.4f, -3.2f, 0f, 3.2f, 6.4f)
+        }
+        for (offset in offsets) {
+            bullets += Bullet(
+                playerX + offset, playerY - playerR - 1f,
+                offset * 2.2f, speed - if (offset == 0f && fever) 8f else 0f
+            )
         }
     }
 
@@ -299,9 +321,10 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
             b.y < -8f || b.x < -4f || b.x > width + 4f
         }
         collects.removeAll { c ->
-            if (magnetTimer > 0) {
+            val activeMagnetRadius = if (magnetTimer > 0) 46f else magnetRadius
+            if (upgrades.magnet > 0 || magnetTimer > 0) {
                 val d = hypot(playerX - c.x, playerY - c.y)
-                if (d < 42f && d > 0.1f) {
+                if (d < activeMagnetRadius && d > 0.1f) {
                     c.x += (playerX - c.x) / d * 70f * dt
                     c.y += (playerY - c.y) / d * 70f * dt
                 } else c.y += c.vy * dt
@@ -352,7 +375,7 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
                 if (e in deadEnemies) continue
                 if (hypot(b.x - e.x, b.y - e.y) < e.r + 2.2f) {
                     deadBullets += b
-                    e.hp--
+                    e.hp -= bulletDamage
                     e.flash = 1f
                     e.y -= 1.6f
                     burst(b.x, b.y, 4, gold = false)

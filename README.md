@@ -15,3 +15,5 @@ merah berduri, jaga combo, masuk FEVER.
 ## Unduh
 - Release v0.1.0: https://github.com/arbdevai/gemas-rush/releases/tag/v0.1.0
 - APK: https://github.com/arbdevai/gemas-rush/releases/download/v0.1.0/GemasRush-v0.1.0-universal-debug.apk
+
+- Mata uang SoCute Coin (SC), upgrade senjata permanen, dan karakter premium.

@@ -19,16 +19,16 @@ object Skins {
     fun byId(id: String): SkinDef = all.firstOrNull { it.id == id } ?: all[0]
 }
 
-data class MissionDef(val id: String, val title: String, val target: Int, val rewardXp: Int)
+data class MissionDef(val id: String, val title: String, val target: Int, val rewardXp: Int, val rewardCoins: Int = 50)
 
 object Missions {
     val all = listOf(
-        MissionDef("stars50", "Kumpulkan 50 koleksi", 50, 30),
-        MissionDef("kills30", "Hancurkan 30 musuh", 30, 30),
-        MissionDef("nearmiss15", "Bonus NYARIS 15 kali", 15, 40),
-        MissionDef("fever5", "Masuk FEVER 5 kali", 5, 40),
-        MissionDef("score5000", "Skor satu ronde 5.000", 5000, 60),
-        MissionDef("rounds10", "Main 10 ronde", 10, 50)
+        MissionDef("stars50", "Kumpulkan 50 koleksi", 50, 30, 50),
+        MissionDef("kills30", "Hancurkan 30 musuh", 30, 30, 50),
+        MissionDef("nearmiss15", "Bonus NYARIS 15 kali", 15, 40, 60),
+        MissionDef("fever5", "Masuk FEVER 5 kali", 5, 40, 70),
+        MissionDef("score5000", "Skor satu ronde 5.000", 5000, 60, 100),
+        MissionDef("rounds10", "Main 10 ronde", 10, 50, 80)
     )
 }
 
@@ -56,6 +56,14 @@ data class Progress(
     val claimedDailyMissions: Set<String> = emptySet(),
     val dailyGiftClaimedDate: String = "",
     val claimedStickers: Set<String> = emptySet(),
+    val coins: Int = 0,
+    val coinMigrated: Boolean = true,
+    val ownedCharacters: Set<String> = emptySet(),
+    val selectedCharacter: String = "basic",
+    val upgradePower: Int = 0,
+    val upgradeFireRate: Int = 0,
+    val upgradeBranch: Int = 0,
+    val upgradeMagnet: Int = 0,
     val soundOn: Boolean = true,
     val vibrateOn: Boolean = true,
     val reducedMotion: Boolean = false
@@ -98,6 +106,14 @@ data class Progress(
         put("claimedDailyMissions", JSONArray(claimedDailyMissions.toList()))
         put("dailyGiftClaimedDate", dailyGiftClaimedDate)
         put("claimedStickers", JSONArray(claimedStickers.toList()))
+        put("coins", coins)
+        put("coinMigrated", coinMigrated)
+        put("ownedCharacters", JSONArray(ownedCharacters.toList()))
+        put("selectedCharacter", selectedCharacter)
+        put("upgradePower", upgradePower)
+        put("upgradeFireRate", upgradeFireRate)
+        put("upgradeBranch", upgradeBranch)
+        put("upgradeMagnet", upgradeMagnet)
         put("soundOn", soundOn)
         put("vibrateOn", vibrateOn)
         put("reducedMotion", reducedMotion)
@@ -115,14 +131,22 @@ data class Progress(
             val claimed = o.optJSONArray("claimedMissions")
             val claimedDaily = o.optJSONArray("claimedDailyMissions")
             val claimedStickers = o.optJSONArray("claimedStickers")
+            val ownedCharacters = o.optJSONArray("ownedCharacters")
             val nextWorld = o.optInt("nextWorld")
+            val xp = o.optInt("xp")
+            val totalStars = o.optInt("totalStars")
+            val totalKills = o.optInt("totalKills")
+            val migrated = o.optBoolean("coinMigrated", false)
+            // Saldo awal satu kali untuk pemain lama, flag mencegah dobel.
+            val coins = if (migrated) o.optInt("coins")
+                else totalStars + totalKills / 10 + levelForXp(xp) * 50
             return Progress(
                 bestScore = o.optInt("bestScore"),
                 topScores = if (tops == null) emptyList()
                     else List(tops.length()) { tops.optInt(it) },
-                xp = o.optInt("xp"),
-                totalStars = o.optInt("totalStars"),
-                totalKills = o.optInt("totalKills"),
+                xp = xp,
+                totalStars = totalStars,
+                totalKills = totalKills,
                 totalNearMiss = o.optInt("totalNearMiss"),
                 totalFever = o.optInt("totalFever"),
                 totalRounds = o.optInt("totalRounds"),
@@ -147,6 +171,15 @@ data class Progress(
                     else List(claimedStickers.length()) { claimedStickers.optString(it) }.toSet(),
                 soundOn = o.optBoolean("soundOn", true),
                 vibrateOn = o.optBoolean("vibrateOn", true),
+                coins = coins,
+                coinMigrated = true,
+                ownedCharacters = if (ownedCharacters == null) emptySet()
+                    else List(ownedCharacters.length()) { ownedCharacters.optString(it) }.toSet(),
+                selectedCharacter = o.optString("selectedCharacter", "basic"),
+                upgradePower = o.optInt("upgradePower").coerceIn(0, 5),
+                upgradeFireRate = o.optInt("upgradeFireRate").coerceIn(0, 5),
+                upgradeBranch = o.optInt("upgradeBranch").coerceIn(0, 5),
+                upgradeMagnet = o.optInt("upgradeMagnet").coerceIn(0, 5),
                 reducedMotion = o.optBoolean("reducedMotion", false)
             )
         }
@@ -169,6 +202,15 @@ object Daily {
     }
 }
 
+data class RunReward(
+    val progress: Progress,
+    val xpGain: Int,
+    val coinGain: Int,
+    val levelBefore: Int,
+    val levelAfter: Int,
+    val levelCoinReward: Int
+)
+
 class ProgressStore(context: Context) {
     private val prefs = context.getSharedPreferences("gemas_progress", Context.MODE_PRIVATE)
 
@@ -181,8 +223,8 @@ class ProgressStore(context: Context) {
         prefs.edit().putString("progress", p.toJson().toString()).apply()
     }
 
-    /** Catat hasil ronde, kembalikan progres baru + XP yang didapat. */
-    fun recordRun(p: Progress, r: RunResult): Pair<Progress, Int> {
+    /** Hitung hadiah ronde tanpa menyimpan, untuk layar selesai ronde. */
+    fun previewRun(p: Progress, r: RunResult): RunReward {
         val today = Daily.today()
         val yesterday = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE)
         val streak = when (p.lastPlayDate) {
@@ -191,16 +233,16 @@ class ProgressStore(context: Context) {
             else -> 1
         }
         var xpGain = 10 + r.stars / 2 + r.kills / 3 + r.nearMiss * 2 + r.fever * 5
-        if (p.lastPlayDate != today) xpGain += 25 // bonus main pertama hari ini
+        if (p.lastPlayDate != today) xpGain += 25
         val sameDay = p.dailyDate == today
         val dailyTarget = Daily.targetFor(today)
         val dailyDone = (sameDay && p.dailyDone) || r.score >= dailyTarget
         if (dailyDone && !(sameDay && p.dailyDone)) xpGain += 30
+        val coinGain = Economy.runCoins(r)
         val tops = (p.topScores + r.score).sortedDescending().take(5)
-        val next = p.copy(
+        val base = p.copy(
             bestScore = maxOf(p.bestScore, r.score),
             topScores = tops,
-            xp = p.xp + xpGain,
             totalStars = p.totalStars + r.stars,
             totalKills = p.totalKills + r.kills,
             totalNearMiss = p.totalNearMiss + r.nearMiss,
@@ -218,7 +260,21 @@ class ProgressStore(context: Context) {
             dailyWorldsMask = (if (sameDay) p.dailyWorldsMask else 0) or r.worldsMask,
             claimedDailyMissions = if (sameDay) p.claimedDailyMissions else emptySet()
         )
-        save(next)
-        return next to xpGain
+        val xpResult = Economy.applyXp(base, xpGain, coinGain)
+        return RunReward(
+            progress = xpResult.progress,
+            xpGain = xpGain,
+            coinGain = coinGain,
+            levelBefore = xpResult.levelBefore,
+            levelAfter = xpResult.levelAfter,
+            levelCoinReward = xpResult.levelCoinReward
+        )
+    }
+
+    /** Catat hasil ronde sekali, kembalikan progres + XP + SoCute Coin. */
+    fun recordRun(p: Progress, r: RunResult): RunReward {
+        val reward = previewRun(p, r)
+        save(reward.progress)
+        return reward
     }
 }
