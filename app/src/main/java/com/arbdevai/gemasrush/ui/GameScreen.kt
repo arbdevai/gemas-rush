@@ -183,10 +183,8 @@ fun GameScreen(
             val isRecord = engine.score.toInt() > bestScore
             OverlayCard(
                 if (isRecord) "REKOR BARU" else "Ronde selesai",
-                "Skor ${engine.score.toInt()} - koleksi ${engine.stars} - musuh hancur ${engine.kills}
-" +
-                    "NYARIS ${engine.nearMiss} - FEVER ${engine.feverCount}
-" +
+                "Skor ${engine.score.toInt()} - koleksi ${engine.stars} - musuh hancur ${engine.kills}\n" +
+                    "NYARIS ${engine.nearMiss} - FEVER ${engine.feverCount}\n" +
                     "Ronde berikut mulai di ${com.arbdevai.gemasrush.game.Worlds.all[engine.nextWorld].name}"
             ) {
                 Button(
