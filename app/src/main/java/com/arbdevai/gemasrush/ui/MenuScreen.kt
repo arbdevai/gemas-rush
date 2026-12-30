@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,9 +59,11 @@ fun MenuScreen(
 ) {
     val selectedWorld = progress.selectedWorld.mod(Worlds.all.size)
     val pagerState = rememberPagerState(initialPage = selectedWorld, pageCount = { Worlds.all.size })
+    val currentSelectedWorld by rememberUpdatedState(selectedWorld)
+    val currentOnSelectWorld by rememberUpdatedState(onSelectWorld)
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged()
-            .collect { page -> if (page != selectedWorld) onSelectWorld(page) }
+            .collect { page -> if (page != currentSelectedWorld) currentOnSelectWorld(page) }
     }
     LaunchedEffect(selectedWorld) {
         if (pagerState.currentPage != selectedWorld && !pagerState.isScrollInProgress) {
