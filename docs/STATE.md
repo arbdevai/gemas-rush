@@ -133,3 +133,10 @@
   kurang, efek upgrade, level-up reward, transfer ekonomi.
 - Belum phone-proven: v0.3.0 di HP user.
 - CI v0.3.0 hijau run 52815203525, commit 9c209bcc7d82.
+- Release v0.3.0 terbit commit 003b6c406908, CI hijau run
+  52815654167, APK 19.694.019 byte, SHA-256
+  63beb664004b41bd9bd443f5eb1503c9bbb51d82a1cf71b84717db653d8bd912.
+- APK terverifikasi: package sama, versionCode 300, versionName
+  0.3.0, minSdk 26, targetSdk 36, 180 entri, logo SoCute varian A
+  dan tiga karakter premium ada, tanpa secret, sertifikat sama
+  dengan v0.1.0/v0.2.0 sehingga progres terjaga.
