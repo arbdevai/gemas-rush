@@ -1,7 +1,7 @@
 # Project State
 
 ## Status
-- Fase: v0.2.0 UI/UX anak, implementasi selesai lokal, menunggu CI
+- Fase: v0.2.0 UI/UX anak, CI hijau, release diterbitkan
 - Versi: 0.2.0 (versionCode 200), package com.arbdevai.gemasrush,
   minSdk 26, target/compile SDK 36
 - Repo: https://github.com/arbdevai/gemas-rush
@@ -78,4 +78,7 @@
   Unit test migrasi/klaim anti-dobel/reset harian ditambahkan.
 - Audit sebelum push: verify_kotlin_syntax.py 22 Kotlin + 6 XML
   lolos; referensi drawable lengkap; tidak ada TODO; file <600 baris.
-- Belum terbukti: CI v0.2.0, release, rasa UI di HP user.
+- CI pertama run 52811313121 merah hanya karena import dp hilang
+  di ExtraPanels; audit semua file .dp/.sp, diperbaiki batch.
+- CI hijau run 52811723859, commit 42ba97f70fce.
+- Belum terbukti: rasa UI di HP user sesudah update v0.2.0.
