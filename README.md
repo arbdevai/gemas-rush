@@ -9,3 +9,7 @@ merah berduri, jaga combo, masuk FEVER.
 - Dunia bergantian tiap 25 detik: Permen Antariksa, Hutan Jamur,
   Laut Gelembung.
 - Progres tersimpan lokal, update dari GitHub Releases.
+
+## Unduh
+- Release v0.1.0: https://github.com/arbdevai/gemas-rush/releases/tag/v0.1.0
+- APK: https://github.com/arbdevai/gemas-rush/releases/download/v0.1.0/GemasRush-v0.1.0-universal-debug.apk

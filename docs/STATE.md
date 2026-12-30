@@ -1,9 +1,19 @@
 # Project State
 
 ## Status
-- Fase: Bagian 5 release v0.1.0
-- Versi: 0.1.0 (versionCode 100), package com.arbdevai.gemasrush, minSdk 26
-- CI hijau terakhir: run 52806376848, commit a57bc10dba69
+- Fase: Bagian 5 selesai, release v0.1.0 terbit
+- Versi: 0.1.0 (versionCode 100), package com.arbdevai.gemasrush,
+  minSdk 26, target/compile SDK 36
+- Repo: https://github.com/arbdevai/gemas-rush
+- Release: https://github.com/arbdevai/gemas-rush/releases/tag/v0.1.0
+- APK: GemasRush-v0.1.0-universal-debug.apk, 19.170.569 byte
+  https://github.com/arbdevai/gemas-rush/releases/download/v0.1.0/GemasRush-v0.1.0-universal-debug.apk
+- SHA-256 APK:
+  f4b8ee266bc3f1aa620fd90e6870a32de468eebdaa0e5d11e1568e2219bbff97
+- Commit release: 44e36078c5fd666af4e24d27661490bd45f1df6a
+- CI release hijau: run 52807037658
+  https://github.com/arbdevai/gemas-rush/actions/runs/52807037658
+- CI hijau sebelumnya: run 52806376848, commit a57bc10dba69
 - CI merah awal: 3 run (52804738681 signing PKCS12, 52805613494 literal
   newline string Kotlin, 52806006781 unit test org.json stub)
 
@@ -14,7 +24,22 @@
 - [x] Bagian 2 aset 3 dunia + menu + progres lokal
 - [x] Bagian 3 mesin Kotlin modular + renderer Canvas + 3 dunia bergantian
 - [x] Bagian 4 misi/streak/tantangan harian/transfer progres/updater
-- [ ] Bagian 5 release v0.1.0 + verifikasi APK dari GitHub Release
+- [x] Bagian 5 release v0.1.0 + verifikasi APK dari GitHub Release
+
+## Verifikasi APK release (2026-12-31)
+- APK diunduh dari GitHub Release, ukuran cocok dengan aset release
+  (19.170.569 byte), salinan lokal di releases/.
+- aapt2 dump badging: package com.arbdevai.gemasrush,
+  versionCode 100, versionName 0.1.0, minSdk 26, targetSdk 36,
+  label GEMAS RUSH.
+- apksigner verify: lolos, skema v2 + v3, 1 signer RSA 2048,
+  DN CN=GEMAS RUSH, O=arbdevai, C=ID, SHA-256 sertifikat
+  218bb1f4d02805c2d88d874e876a412ed834a7a97cebc629cc0a770504274ee2.
+- Isi APK: 167 entri, zip utuh, aset tiga dunia lengkap
+  (bg/player/enemy/collect/bullet candy+forest+sea, enemy homing
+  tiap dunia, 5 power-up), ikon launcher semua densitas.
+- Tidak ada keystore/credential/secret di APK maupun tree repo;
+  folder signing/ masuk .gitignore.
 
 ## Audit sebelum release (2026-12-31)
 - Build/workflow/signing dibandingkan dengan Jejak yang terbukti hijau:
