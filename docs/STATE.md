@@ -14,4 +14,6 @@
 - [ ] Bagian 5 release + verifikasi APK
 
 ## Known CI Failure Patterns
+- Unit test yang menyentuh org.json butuh testImplementation org.json:json (stub Android melempar di JVM).
+- Literal \n di generator Python harus di-escape ganda agar tidak jadi newline mentah di string Kotlin.
 - Keystore PKCS12: key password wajib sama dengan store password, kalau beda packageDebug gagal BadPaddingException. Secret KEY_PASSWORD disamakan dengan KEYSTORE_PASSWORD.
