@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import kotlin.math.atan2
 import kotlin.math.sin
 
 class Assets(context: Context) {
@@ -41,25 +42,31 @@ class Renderer(private val assets: Assets) {
         drawWalls(canvas, e)
         for (c in e.collects) {
             val bob = sin(e.time * 6f + c.x) * 0.8f
-            glow(canvas, c.x, c.y + bob, if (c.gold) 8f else 6f, Color.argb(90, 255, 197, 61))
+            glow(canvas, c.x, c.y + bob, if (c.gold) 7f else 5.5f, Color.argb(72, 255, 197, 61))
             sprite(canvas, assets.bitmap(if (c.gold) e.world.collectGoldRes else e.world.collectRes),
                 c.x, c.y + bob, if (c.gold) 11f else 8.5f)
+            sparkle(canvas, c.x + 4.6f, c.y + bob - 4.4f, 1.7f)
         }
         for (p in e.powers) {
-            glow(canvas, p.x, p.y, 9f, Color.argb(100, 25, 184, 201))
+            glow(canvas, p.x, p.y, 8f, Color.argb(82, 25, 184, 201))
+            fill.style = Paint.Style.STROKE
+            fill.strokeWidth = 0.8f
+            fill.color = Color.argb(190, 255, 255, 255)
+            canvas.drawCircle(p.x, p.y, 6.8f, fill)
+            fill.style = Paint.Style.FILL
             sprite(canvas, assets.bitmap(Worlds.powerRes(p.kind)), p.x, p.y, 11f)
         }
         for (en in e.enemies) {
             val wob = sin(en.wobble) * 1.2f
-            // Rim merah: penanda bahaya konsisten.
-            fill.style = Paint.Style.STROKE
-            fill.strokeWidth = 1.1f
-            fill.color = Color.argb(200, 220, 20, 50)
-            canvas.drawCircle(en.x, en.y, en.r + 1.6f, fill)
-            fill.style = Paint.Style.FILL
+            fill.color = Color.argb(58, 58, 20, 34)
+            canvas.drawOval(
+                RectF(en.x - en.r * 0.82f, en.y + en.r * 0.72f, en.x + en.r * 0.82f, en.y + en.r * 1.02f),
+                fill
+            )
             val resId = if (en.kind == EnemyKind.HOMING) e.world.homingRes
                 else e.world.enemyRes[en.variant % e.world.enemyRes.size]
             sprite(canvas, assets.bitmap(resId), en.x + wob * 0.3f, en.y, en.r * 2.15f)
+            warningBadge(canvas, en.x + en.r * 0.78f, en.y - en.r * 0.82f, if (en.kind == EnemyKind.HOMING) 3.4f else 2.8f)
             if (en.flash > 0) {
                 fill.color = Color.argb((en.flash.coerceIn(0f, 1f) * 170).toInt(), 255, 255, 255)
                 canvas.drawCircle(en.x, en.y, en.r, fill)
@@ -74,8 +81,19 @@ class Renderer(private val assets: Assets) {
             }
         }
         for (b in e.bullets) {
-            glow(canvas, b.x, b.y, 4.2f, Color.argb(110, 255, 220, 120))
-            sprite(canvas, assets.bitmap(e.world.bulletRes), b.x, b.y, 6.4f)
+            val angle = Math.toDegrees(atan2(b.vy.toDouble(), b.vx.toDouble())).toFloat() + 90f
+            fill.color = Color.argb(105, 255, 220, 120)
+            fill.strokeWidth = 1.15f
+            fill.style = Paint.Style.STROKE
+            fill.strokeCap = Paint.Cap.ROUND
+            canvas.drawLine(b.x - b.vx * 0.045f, b.y - b.vy * 0.045f, b.x, b.y, fill)
+            fill.style = Paint.Style.FILL
+            canvas.save()
+            canvas.translate(b.x, b.y)
+            canvas.rotate(angle)
+            val bmp = assets.bitmap(e.world.bulletRes)
+            canvas.drawBitmap(bmp, null, RectF(-1.9f, -4.4f, 1.9f, 4.4f), paint)
+            canvas.restore()
         }
         for (p in e.particles) {
             fill.color = if (p.gold) Color.argb((p.life * 300).toInt().coerceIn(0, 255), 255, 197, 61)
@@ -101,7 +119,7 @@ class Renderer(private val assets: Assets) {
         canvas.drawBitmap(bmp, null, dst1, paint)
         canvas.drawBitmap(bmp, null, dst2, paint)
         // Redam latar agar entitas aktif terbaca.
-        fill.color = Color.argb(46, 255, 250, 240)
+        fill.color = Color.argb(30, 255, 250, 240)
         canvas.drawRect(0f, 0f, viewW, viewH, fill)
     }
 
@@ -143,14 +161,16 @@ class Renderer(private val assets: Assets) {
 
     private fun drawPlayer(canvas: Canvas, e: Engine, skinColor: Long) {
         val blink = e.invuln > 0 && (e.time * 14).toInt() % 2 == 0
-        // Cincin + bayangan: penanda pemain.
-        fill.color = Color.argb(70, 60, 30, 40)
+        // Bayangan, halo cream, dan jejak skin: penanda pemain tanpa cincin debug.
+        fill.color = Color.argb(62, 60, 30, 40)
         canvas.drawOval(RectF(e.playerX - 8f, e.playerY + 7.5f, e.playerX + 8f, e.playerY + 11f), fill)
-        fill.style = Paint.Style.STROKE
-        fill.strokeWidth = 1.5f
-        fill.color = skinColor.toInt()
-        canvas.drawCircle(e.playerX, e.playerY, e.playerR + 3.4f + sin(e.time * 6f) * 0.5f, fill)
-        fill.style = Paint.Style.FILL
+        for (i in 1..3) {
+            val alpha = 78 - i * 18
+            fill.color = Color.argb(alpha, Color.red(skinColor.toInt()), Color.green(skinColor.toInt()), Color.blue(skinColor.toInt()))
+            val trailY = e.playerY + 8f + i * 3.2f + sin(e.time * 10f + i) * 0.7f
+            canvas.drawOval(RectF(e.playerX - 4.8f + i * 0.7f, trailY, e.playerX + 4.8f - i * 0.7f, trailY + 2.2f), fill)
+        }
+        glow(canvas, e.playerX, e.playerY, 11.5f, Color.argb(54, 255, 247, 232))
         paint.alpha = if (blink) 110 else 255
         val squash = 1f - e.recoil.coerceIn(0f, 1f) * 0.08f
         sprite(canvas, assets.bitmap(e.world.playerRes), e.playerX, e.playerY, 19f * squash)
@@ -165,6 +185,39 @@ class Renderer(private val assets: Assets) {
         if (e.fever) {
             glow(canvas, e.playerX, e.playerY, 15f, Color.argb(70, 255, 160, 40))
         }
+    }
+
+    private fun warningBadge(canvas: Canvas, x: Float, y: Float, r: Float) {
+        val path = android.graphics.Path()
+        path.moveTo(x, y - r)
+        path.lineTo(x + r, y + r * 0.82f)
+        path.lineTo(x - r, y + r * 0.82f)
+        path.close()
+        fill.color = Color.rgb(255, 197, 61)
+        canvas.drawPath(path, fill)
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = 0.55f
+        fill.color = Color.rgb(122, 16, 32)
+        canvas.drawPath(path, fill)
+        fill.style = Paint.Style.FILL
+        fill.color = Color.rgb(122, 16, 32)
+        canvas.drawCircle(x, y + r * 0.38f, r * 0.16f, fill)
+        canvas.drawRect(x - r * 0.13f, y - r * 0.42f, x + r * 0.13f, y + r * 0.12f, fill)
+    }
+
+    private fun sparkle(canvas: Canvas, x: Float, y: Float, r: Float) {
+        fill.color = Color.argb(220, 255, 255, 255)
+        val path = android.graphics.Path()
+        path.moveTo(x, y - r)
+        path.lineTo(x + r * 0.28f, y - r * 0.28f)
+        path.lineTo(x + r, y)
+        path.lineTo(x + r * 0.28f, y + r * 0.28f)
+        path.lineTo(x, y + r)
+        path.lineTo(x - r * 0.28f, y + r * 0.28f)
+        path.lineTo(x - r, y)
+        path.lineTo(x - r * 0.28f, y - r * 0.28f)
+        path.close()
+        canvas.drawPath(path, fill)
     }
 
     private fun glow(canvas: Canvas, x: Float, y: Float, r: Float, color: Int) {

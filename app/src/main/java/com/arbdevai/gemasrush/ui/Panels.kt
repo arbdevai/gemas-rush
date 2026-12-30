@@ -49,7 +49,7 @@ fun TransferPanel(progress: Progress, onImport: (Progress) -> Unit) {
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Pindah progres", fontWeight = FontWeight.Black, fontSize = 17.sp)
@@ -122,7 +122,7 @@ fun UpdatePanel() {
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Pembaruan", fontWeight = FontWeight.Black, fontSize = 17.sp)

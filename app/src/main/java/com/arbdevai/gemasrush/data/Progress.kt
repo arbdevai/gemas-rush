@@ -48,8 +48,17 @@ data class Progress(
     val claimedMissions: Set<String> = emptySet(),
     val selectedSkin: String = "lime",
     val nextWorld: Int = 0,
+    val selectedWorld: Int = 0,
+    val dailyRounds: Int = 0,
+    val dailyStars: Int = 0,
+    val dailyKills: Int = 0,
+    val dailyWorldsMask: Int = 0,
+    val claimedDailyMissions: Set<String> = emptySet(),
+    val dailyGiftClaimedDate: String = "",
+    val claimedStickers: Set<String> = emptySet(),
     val soundOn: Boolean = true,
-    val vibrateOn: Boolean = true
+    val vibrateOn: Boolean = true,
+    val reducedMotion: Boolean = false
 ) {
     val level: Int get() = levelForXp(xp)
     val xpInLevel: Int get() = xp - xpForLevel(level)
@@ -81,8 +90,17 @@ data class Progress(
         put("claimedMissions", JSONArray(claimedMissions.toList()))
         put("selectedSkin", selectedSkin)
         put("nextWorld", nextWorld)
+        put("selectedWorld", selectedWorld)
+        put("dailyRounds", dailyRounds)
+        put("dailyStars", dailyStars)
+        put("dailyKills", dailyKills)
+        put("dailyWorldsMask", dailyWorldsMask)
+        put("claimedDailyMissions", JSONArray(claimedDailyMissions.toList()))
+        put("dailyGiftClaimedDate", dailyGiftClaimedDate)
+        put("claimedStickers", JSONArray(claimedStickers.toList()))
         put("soundOn", soundOn)
         put("vibrateOn", vibrateOn)
+        put("reducedMotion", reducedMotion)
     }
 
     companion object {
@@ -95,6 +113,9 @@ data class Progress(
         fun fromJson(o: JSONObject): Progress {
             val tops = o.optJSONArray("topScores")
             val claimed = o.optJSONArray("claimedMissions")
+            val claimedDaily = o.optJSONArray("claimedDailyMissions")
+            val claimedStickers = o.optJSONArray("claimedStickers")
+            val nextWorld = o.optInt("nextWorld")
             return Progress(
                 bestScore = o.optInt("bestScore"),
                 topScores = if (tops == null) emptyList()
@@ -112,9 +133,21 @@ data class Progress(
                 claimedMissions = if (claimed == null) emptySet()
                     else List(claimed.length()) { claimed.optString(it) }.toSet(),
                 selectedSkin = o.optString("selectedSkin", "lime"),
-                nextWorld = o.optInt("nextWorld"),
+                nextWorld = nextWorld,
+                // Migrasi v0.1.0: dunia terpilih mengikuti dunia awal lama.
+                selectedWorld = if (o.has("selectedWorld")) o.optInt("selectedWorld") else nextWorld,
+                dailyRounds = o.optInt("dailyRounds"),
+                dailyStars = o.optInt("dailyStars"),
+                dailyKills = o.optInt("dailyKills"),
+                dailyWorldsMask = o.optInt("dailyWorldsMask"),
+                claimedDailyMissions = if (claimedDaily == null) emptySet()
+                    else List(claimedDaily.length()) { claimedDaily.optString(it) }.toSet(),
+                dailyGiftClaimedDate = o.optString("dailyGiftClaimedDate"),
+                claimedStickers = if (claimedStickers == null) emptySet()
+                    else List(claimedStickers.length()) { claimedStickers.optString(it) }.toSet(),
                 soundOn = o.optBoolean("soundOn", true),
-                vibrateOn = o.optBoolean("vibrateOn", true)
+                vibrateOn = o.optBoolean("vibrateOn", true),
+                reducedMotion = o.optBoolean("reducedMotion", false)
             )
         }
     }
@@ -122,7 +155,8 @@ data class Progress(
 
 data class RunResult(
     val score: Int, val stars: Int, val kills: Int,
-    val nearMiss: Int, val fever: Int, val nextWorld: Int
+    val nearMiss: Int, val fever: Int, val nextWorld: Int,
+    val worldsMask: Int = 0
 )
 
 object Daily {
@@ -158,9 +192,10 @@ class ProgressStore(context: Context) {
         }
         var xpGain = 10 + r.stars / 2 + r.kills / 3 + r.nearMiss * 2 + r.fever * 5
         if (p.lastPlayDate != today) xpGain += 25 // bonus main pertama hari ini
+        val sameDay = p.dailyDate == today
         val dailyTarget = Daily.targetFor(today)
-        val dailyDone = (p.dailyDate == today && p.dailyDone) || r.score >= dailyTarget
-        if (dailyDone && !(p.dailyDate == today && p.dailyDone)) xpGain += 30
+        val dailyDone = (sameDay && p.dailyDone) || r.score >= dailyTarget
+        if (dailyDone && !(sameDay && p.dailyDone)) xpGain += 30
         val tops = (p.topScores + r.score).sortedDescending().take(5)
         val next = p.copy(
             bestScore = maxOf(p.bestScore, r.score),
@@ -175,7 +210,13 @@ class ProgressStore(context: Context) {
             lastPlayDate = today,
             dailyDate = today,
             dailyDone = dailyDone,
-            nextWorld = r.nextWorld
+            nextWorld = r.nextWorld,
+            selectedWorld = r.nextWorld,
+            dailyRounds = (if (sameDay) p.dailyRounds else 0) + 1,
+            dailyStars = (if (sameDay) p.dailyStars else 0) + r.stars,
+            dailyKills = (if (sameDay) p.dailyKills else 0) + r.kills,
+            dailyWorldsMask = (if (sameDay) p.dailyWorldsMask else 0) or r.worldsMask,
+            claimedDailyMissions = if (sameDay) p.claimedDailyMissions else emptySet()
         )
         save(next)
         return next to xpGain

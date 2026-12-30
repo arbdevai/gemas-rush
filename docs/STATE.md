@@ -1,8 +1,8 @@
 # Project State
 
 ## Status
-- Fase: Bagian 5 selesai, release v0.1.0 terbit
-- Versi: 0.1.0 (versionCode 100), package com.arbdevai.gemasrush,
+- Fase: v0.2.0 UI/UX anak, implementasi selesai lokal, menunggu CI
+- Versi: 0.2.0 (versionCode 200), package com.arbdevai.gemasrush,
   minSdk 26, target/compile SDK 36
 - Repo: https://github.com/arbdevai/gemas-rush
 - Release: https://github.com/arbdevai/gemas-rush/releases/tag/v0.1.0
@@ -65,3 +65,17 @@
 ## Belum terbukti
 - Belum dipasang/dimainkan di HP user: rasa kontrol, keterbacaan musuh,
   performa Redmi 9C, suara/getar, updater dari versi lama.
+
+## v0.2.0 UI/UX anak (2026-12-31)
+- Mockup empat halaman disetujui user dan diterapkan: Beranda,
+  Main, Hadiah selesai ronde, Misi, plus Karakter dan Hadiah nyata.
+- Aset ikon UI glossy clay baru: gift, trophy, flame, target, home,
+  cat, lock, star, heart; terkompres WebP 256px.
+- HUD ikon, lingkaran debug entitas dihapus, peluru memanjang,
+  petunjuk Geser, confetti, bobbing/wiggle, opsi Kurangi gerakan.
+- Data baru kompatibel v0.1.0: selectedWorld, penghitung misi
+  harian, klaim hadiah harian, klaim stiker, reducedMotion.
+  Unit test migrasi/klaim anti-dobel/reset harian ditambahkan.
+- Audit sebelum push: verify_kotlin_syntax.py 22 Kotlin + 6 XML
+  lolos; referensi drawable lengkap; tidak ada TODO; file <600 baris.
+- Belum terbukti: CI v0.2.0, release, rasa UI di HP user.

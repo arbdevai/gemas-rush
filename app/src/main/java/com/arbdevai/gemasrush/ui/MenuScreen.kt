@@ -2,11 +2,11 @@ package com.arbdevai.gemasrush.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,150 +14,197 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arbdevai.gemasrush.BuildConfig
+import com.arbdevai.gemasrush.R
 import com.arbdevai.gemasrush.data.Daily
-import com.arbdevai.gemasrush.data.Missions
 import com.arbdevai.gemasrush.data.Progress
-import com.arbdevai.gemasrush.data.Skins
+import com.arbdevai.gemasrush.data.Rewards
 import com.arbdevai.gemasrush.game.Worlds
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun MenuScreen(
     progress: Progress,
     onPlay: () -> Unit,
-    onSelectSkin: (String) -> Unit,
-    onToggleSound: (Boolean) -> Unit,
-    onToggleVibrate: (Boolean) -> Unit,
-    onClaimMission: (String) -> Unit,
+    onSelectWorld: (Int) -> Unit,
+    onOpenTab: (GemasTab) -> Unit,
     extraPanels: @Composable () -> Unit
 ) {
-    var worldIndex by remember { mutableIntStateOf(progress.nextWorld.mod(Worlds.all.size)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(2600)
-            worldIndex = (worldIndex + 1) % Worlds.all.size
+    val selectedWorld = progress.selectedWorld.mod(Worlds.all.size)
+    val pagerState = rememberPagerState(initialPage = selectedWorld, pageCount = { Worlds.all.size })
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.distinctUntilChanged()
+            .collect { page -> if (page != selectedWorld) onSelectWorld(page) }
+    }
+    LaunchedEffect(selectedWorld) {
+        if (pagerState.currentPage != selectedWorld && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(selectedWorld)
         }
     }
-    val world = Worlds.all[worldIndex]
-    val startWorld = Worlds.all[progress.nextWorld.mod(Worlds.all.size)]
-    val dailyTarget = Daily.targetFor(Daily.today())
-    val dailyDone = progress.dailyDate == Daily.today() && progress.dailyDone
+    val giftReady = Rewards.dailyGiftReady(progress, Daily.today())
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().background(GemasCream)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Column {
-                Text("GEMAS RUSH", fontSize = 34.sp, fontWeight = FontWeight.Black)
-                Text("Tiga dunia bergantian tiap 25 detik", style = MaterialTheme.typography.bodyMedium)
+            IconChip(R.drawable.ui_star, "Lv ${progress.level}")
+            IconChip(R.drawable.ui_trophy, formatScore(progress.bestScore))
+            IconChip(R.drawable.ui_flame, "${progress.streakDays}")
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("GEMAS", fontSize = 42.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black, color = GemasInk)
+                Text("RUSH", fontSize = 42.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black, color = GemasPinkDark)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Level ${progress.level}", fontWeight = FontWeight.Bold)
-                Text("Rekor ${progress.bestScore}", style = MaterialTheme.typography.bodyMedium)
-                Text("Streak ${progress.streakDays} hari", style = MaterialTheme.typography.bodyMedium)
+            BobbingImage(R.drawable.ui_star, null, Modifier.size(72.dp), progress.reducedMotion)
+        }
+        CuteProgress(
+            if (progress.xpToNext == 0) 0f else progress.xpInLevel.toFloat() / progress.xpToNext,
+            Modifier.fillMaxWidth(), 12.dp
+        )
+
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 26.dp),
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth().height(300.dp)
+        ) { page ->
+            val world = Worlds.all[page]
+            Box(
+                Modifier.fillMaxSize().shadow(6.dp, RoundedCornerShape(30.dp))
+                    .clip(RoundedCornerShape(30.dp)).clickable(role = Role.Button) { onSelectWorld(page) }
+            ) {
+                Image(painterResource(world.bgRes), world.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Image(painterResource(world.enemyRes[0]), null, Modifier.size(76.dp).align(Alignment.TopStart).padding(12.dp))
+                Image(painterResource(world.collectGoldRes), null, Modifier.size(70.dp).align(Alignment.TopEnd).padding(12.dp))
+                BobbingImage(
+                    world.playerRes, "Karakter ${world.name}",
+                    Modifier.size(190.dp).align(Alignment.BottomCenter).padding(bottom = 42.dp),
+                    progress.reducedMotion
+                )
+                Column(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+                        .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.94f))
+                        .padding(horizontal = 18.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(world.name, fontSize = 19.sp, fontWeight = FontWeight.Black, color = GemasInk)
+                    Text(
+                        if (page == selectedWorld) "Mulai dari sini" else "Geser untuk pilih",
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = GemasPinkDark
+                    )
+                }
             }
         }
-        LinearProgressIndicator(
-            progress = { if (progress.xpToNext == 0) 0f else progress.xpInLevel.toFloat() / progress.xpToNext },
-            modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
-        )
+        Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+            Worlds.all.indices.forEach { index ->
+                Box(
+                    Modifier.padding(horizontal = 4.dp)
+                        .size(if (index == pagerState.currentPage) 12.dp else 9.dp)
+                        .clip(CircleShape)
+                        .background(if (index == pagerState.currentPage) GemasPink else Color(0xFFD8CBD2))
+                        .clickable(role = Role.Button) { onSelectWorld(index) }
+                )
+            }
+        }
 
         Box(
-            Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(24.dp))
+            Modifier.fillMaxWidth().height(76.dp).shadow(9.dp, RoundedCornerShape(50))
+                .clip(RoundedCornerShape(50)).background(GemasPink)
+                .clickable(role = Role.Button, onClick = onPlay),
+            contentAlignment = Alignment.Center
         ) {
-            Image(
-                painterResource(world.bgRes), contentDescription = world.name,
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
-            )
-            Image(
-                painterResource(world.playerRes), contentDescription = "Karakter ${world.name}",
-                modifier = Modifier.size(190.dp).align(Alignment.BottomCenter).padding(bottom = 18.dp)
-            )
-            Image(
-                painterResource(world.enemyRes[0]), contentDescription = "Musuh",
-                modifier = Modifier.size(86.dp).align(Alignment.TopStart).padding(14.dp)
-            )
-            Image(
-                painterResource(world.collectGoldRes), contentDescription = "Koleksi emas",
-                modifier = Modifier.size(72.dp).align(Alignment.TopEnd).padding(14.dp)
-            )
-            Text(
-                world.name,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
-                    .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.88f))
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
-                fontWeight = FontWeight.Black, fontSize = 18.sp
-            )
-        }
-        Text(world.tagline, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-
-        Button(
-            onClick = onPlay,
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6FA5))
-        ) {
-            Text("MULAI MAIN", fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White), Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, null, tint = GemasPinkDark, modifier = Modifier.size(34.dp))
+                }
+                Spacer(Modifier.size(12.dp))
+                Text("MAIN", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+            }
         }
         Text(
-            "Ronde ini mulai di ${startWorld.name}. Geser satu jari, tembak otomatis.",
-            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium
+            "Mulai di ${Worlds.all[selectedWorld].name}. Geser satu jari, tembak otomatis.",
+            Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Bold, color = GemasInk
         )
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HomeTile(R.drawable.ui_gift, "Hadiah", giftReady, progress.reducedMotion, Modifier.weight(1f)) {
+                onOpenTab(GemasTab.REWARDS)
+            }
+            HomeTile(R.drawable.ui_target, "Misi", false, progress.reducedMotion, Modifier.weight(1f)) {
+                onOpenTab(GemasTab.MISSIONS)
+            }
+            HomeTile(R.drawable.ui_cat, "Karakter", false, progress.reducedMotion, Modifier.weight(1f)) {
+                onOpenTab(GemasTab.CHARACTERS)
+            }
+        }
         LegendCard()
-        DailyCard(dailyTarget, dailyDone)
-        MissionsCard(progress, onClaimMission)
-        SkinsCard(progress, onSelectSkin)
-        SettingsCard(progress, onToggleSound, onToggleVibrate)
         extraPanels()
         Text(
-            "Versi ${BuildConfig.VERSION_NAME}",
-            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall
+            "Versi ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center, fontSize = 13.sp, color = GemasInk.copy(alpha = 0.65f)
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun HomeTile(
+    iconRes: Int, label: String, badge: Boolean, reducedMotion: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
+    Box(
+        modifier.height(112.dp).shadow(4.dp, RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(26.dp)).background(Color.White)
+            .clickable(role = Role.Button, onClick = onClick).padding(10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            BobbingImage(iconRes, label, Modifier.size(64.dp), reducedMotion, wiggle = badge)
+            Text(label, fontWeight = FontWeight.Black, fontSize = 16.sp, color = GemasInk)
+        }
+        if (badge) {
+            Box(Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(Color(0xFFE53935)))
+        }
     }
 }
 
 @Composable
 private fun LegendCard() {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Cara bedainnya", fontWeight = FontWeight.Black, fontSize = 17.sp)
+    CuteCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Cara bedainnya", fontWeight = FontWeight.Black, fontSize = 19.sp, color = GemasInk)
             LegendRow(Worlds.all[0].collectGoldRes, "Emas berkilau: ambil")
             LegendRow(Worlds.all[0].enemyRes[0], "Merah berduri galak: hindari atau tembak")
-            LegendRow(com.arbdevai.gemasrush.R.drawable.power_shield, "Kapsul biru: power-up, ambil")
+            LegendRow(R.drawable.power_shield, "Kapsul biru: power-up, ambil")
         }
     }
 }
@@ -165,97 +212,8 @@ private fun LegendCard() {
 @Composable
 private fun LegendRow(res: Int, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(res), contentDescription = null, modifier = Modifier.size(44.dp))
+        Image(painterResource(res), null, Modifier.size(46.dp))
         Spacer(Modifier.size(10.dp))
-        Text(text)
-    }
-}
-
-@Composable
-private fun DailyCard(target: Int, done: Boolean) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp)) {
-            Text("Tantangan hari ini", fontWeight = FontWeight.Black, fontSize = 17.sp)
-            Text(if (done) "Selesai. Bonus XP sudah masuk." else "Capai skor $target dalam satu ronde, bonus 30 XP.")
-        }
-    }
-}
-
-@Composable
-private fun MissionsCard(progress: Progress, onClaim: (String) -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Misi", fontWeight = FontWeight.Black, fontSize = 17.sp)
-            Missions.all.forEach { m ->
-                val value = progress.missionValue(m.id)
-                val claimed = m.id in progress.claimedMissions
-                val ready = value >= m.target && !claimed
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(m.title, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "${minOf(value, m.target)}/${m.target} - hadiah ${m.rewardXp} XP",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Button(onClick = { onClaim(m.id) }, enabled = ready) {
-                        Text(if (claimed) "Diambil" else "Ambil")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SkinsCard(progress: Progress, onSelect: (String) -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Jejak dan aura", fontWeight = FontWeight.Black, fontSize = 17.sp)
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Skins.all.forEach { skin ->
-                    val unlocked = progress.level >= skin.unlockLevel
-                    val selected = progress.selectedSkin == skin.id
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clip(RoundedCornerShape(14.dp))
-                            .border(
-                                if (selected) 3.dp else 1.dp,
-                                if (selected) Color(0xFFFF6FA5) else Color.LightGray,
-                                RoundedCornerShape(14.dp)
-                            )
-                            .clickable(enabled = unlocked) { onSelect(skin.id) }
-                            .padding(8.dp)
-                    ) {
-                        Box(
-                            Modifier.size(34.dp).clip(RoundedCornerShape(50))
-                                .background(Color(skin.color).copy(alpha = if (unlocked) 1f else 0.25f))
-                        )
-                        Text(skin.name.removePrefix("Jejak "), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(if (unlocked) "Lv ${skin.unlockLevel}" else "Kunci Lv ${skin.unlockLevel}", fontSize = 11.sp)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsCard(progress: Progress, onSound: (Boolean) -> Unit, onVibrate: (Boolean) -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Pengaturan", fontWeight = FontWeight.Black, fontSize = 17.sp)
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Suara")
-                Switch(checked = progress.soundOn, onCheckedChange = onSound)
-            }
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Getar")
-                Switch(checked = progress.vibrateOn, onCheckedChange = onVibrate)
-            }
-            if (progress.topScores.isNotEmpty()) {
-                Text("Skor terbaik: " + progress.topScores.joinToString(", "))
-            }
-        }
+        Text(text, fontWeight = FontWeight.Bold, color = GemasInk)
     }
 }

@@ -4,7 +4,7 @@
 - Nama: GEMAS RUSH
 - Package: com.arbdevai.gemasrush
 - Min SDK 26, target/compile SDK 36, portrait
-- Versi awal: 0.1.0 (versionCode 100)
+- Versi awal: 0.1.0 (versionCode 100); v0.2.0 UI/UX anak (versionCode 200)
 - Arsitektur: Single-Activity, Compose UI saja, mesin game Kotlin
   modular terpisah, renderer Canvas native (tanpa recompose per
   entitas), dunia/musuh/senjata/misi berbasis data.
@@ -19,10 +19,11 @@
   jamur + buah berduri, peluru cahaya.
   C Laut Gelembung: axolotl kapal selam, mutiara + kerang emas,
   ubur-ubur + buntal berduri, peluru mutiara.
-- Bahasa visual: pemain besar/terang outline cream + cincin; musuh
-  gelap ungu-merah berduri galak + badge peringatan + outline
-  marun/rim merah, homing bermahkota duri; koleksi emas berkilau;
-  power-up kapsul cyan; dinding hazard merah-cream; latar diredam.
+- Bahasa visual: pemain besar/terang outline cream lembut + bayangan
+  + jejak; musuh gelap ungu-merah berduri galak + badge peringatan
+  kecil, homing bermahkota duri; koleksi emas berkilau; peluru kecil
+  memanjang; power-up kapsul cyan; dinding hazard merah-cream;
+  latar diredam. Tanpa lingkaran debug besar di entitas.
 - Musuh ber-HP naik per gelombang, hit-flash, knockback, partikel,
   drop. Dinding bercelah kebal. Combo meluruh ~3,2 detik, NYARIS,
   FEVER poin dobel + tembakan ganda, level senjata dari combo,
@@ -41,3 +42,23 @@
 - UI Bahasa Indonesia polos, tanpa emoji dekoratif di UI.
 - File Kotlin < 600 baris, tidak monolit. Zero local Gradle;
   build GitHub Actions. Debug APK nama berversi.
+
+## 5. UI/UX v0.2.0 (mockup disetujui user)
+- Empat halaman nyata: Beranda, Misi, Karakter, Hadiah, dengan
+  bottom navigation ikon besar dan aset glossy clay seragam.
+- Beranda: chip level/rekor/streak, logo, carousel dunia swipe,
+  dunia terpilih menjadi dunia awal, tombol MAIN besar, tile
+  Hadiah/Misi/Karakter, legenda, pengaturan, transfer, updater.
+- Main: HUD ikon hati/skor/pause/combo/progres dunia, petunjuk
+  Geser singkat, banner dunia, jeda, layar hadiah selesai ronde.
+- Hadiah selesai ronde: tiga bintang, HEBAT, skor besar, statistik
+  ikon, pratinjau dunia berikutnya, SEKALI LAGI primer, Menu sekunder.
+- Misi: hadiah harian, tiga misi harian bergambar, koleksi stiker,
+  misi besar; klaim persisten dan tidak bisa dobel.
+- Karakter: tiga karakter/dunia dan jejak/skin unlock nyata.
+- Hadiah: hadiah harian, streak, level/XP/rekor, stiker terklaim.
+- Interaksi halus: bobbing karakter, tombol MAIN berdenyut sangat
+  halus, hadiah bergoyang saat siap, swipe kartu, confetti; opsi
+  Kurangi gerakan mematikan animasi dekoratif.
+- Migrasi v0.1.0 wajib menjaga package, signing, dan seluruh
+  progres lokal; field baru memakai default aman.

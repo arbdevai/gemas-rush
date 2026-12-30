@@ -34,6 +34,7 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
     var comboTimer = 0f
     var feverTimer = 0f
     var worldIndex = startWorld.mod(Worlds.all.size)
+    var visitedWorldsMask = 1 shl worldIndex
     var worldTimer = 0f
     var wave = 1
     var time = 0f
@@ -122,6 +123,7 @@ class Engine(startWorld: Int, private val random: Random = Random.Default) {
         if (worldTimer >= 25f) {
             worldTimer = 0f
             worldIndex = nextWorld
+            visitedWorldsMask = visitedWorldsMask or (1 shl worldIndex)
             showBanner("DUNIA BARU: ${world.name}")
             burst(playerX, playerY, 18, gold = true)
         }
