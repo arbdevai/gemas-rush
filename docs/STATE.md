@@ -82,3 +82,18 @@
   di ExtraPanels; audit semua file .dp/.sp, diperbaiki batch.
 - CI hijau run 52811723859, commit 42ba97f70fce.
 - Belum terbukti: rasa UI di HP user sesudah update v0.2.0.
+
+- Release v0.2.0 terbit: commit 8eeb56f68e56, CI hijau run
+  52812584340, aset GemasRush-v0.2.0-universal-debug.apk
+  19.408.369 byte, SHA-256
+  129caef59d0c4d1d7467e3779f614334299c0d02d1684416e738a190e98ec678.
+- APK terverifikasi dari GitHub Release: package
+  com.arbdevai.gemasrush, versionCode 200, versionName 0.2.0,
+  minSdk 26, targetSdk 36, 176 entri, sembilan ikon UI baru ada,
+  tidak ada keystore/secret. Sertifikat SHA-256 sama dengan
+  v0.1.0: 218bb1f4d02805c2d88d874e876a412ed834a7a97cebc629cc0a770504274ee2,
+  jadi update di atas v0.1.0 dan progres lokal terjaga.
+- Audit carousel menemukan callback swipe bisa memakai dunia awal
+  lama; diperbaiki dengan rememberUpdatedState sebelum release.
+- Belum phone-proven v0.2.0: rasa UI/carousel/HUD di HP, klaim
+  hadiah/misi/stiker di HP, performa Redmi 9C, updater dari v0.1.0.
