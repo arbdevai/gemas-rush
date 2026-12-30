@@ -1,7 +1,7 @@
 # Project State
 
 ## Status
-- Fase: v0.3.0 perbaikan layout/HUD + ekonomi SoCute Coin, menunggu CI
+- Fase: v0.3.0 perbaikan layout/HUD + ekonomi SoCute Coin, CI hijau, release diterbitkan
 - Versi: 0.3.0 (versionCode 300), package com.arbdevai.gemasrush,
   minSdk 26, target/compile SDK 36
 - Repo: https://github.com/arbdevai/gemas-rush
@@ -132,3 +132,4 @@
 - Unit test migrasi anti-dobel, pendapatan, beli anti-dobel/saldo
   kurang, efek upgrade, level-up reward, transfer ekonomi.
 - Belum phone-proven: v0.3.0 di HP user.
+- CI v0.3.0 hijau run 52815203525, commit 9c209bcc7d82.
